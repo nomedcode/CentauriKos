@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link as RouterLink, NavLink, useNavigate } from 'react-router-dom'
 import { AppBar, Avatar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Toolbar, Typography } from '@mui/material'
 import MenuIcon from '@mui/icons-material/Menu'
-import HomeWorkIcon from '@mui/icons-material/HomeWork'
 import { Icon } from '@mui/material'
 import { useAuth } from '../auth'
 
@@ -35,8 +34,7 @@ export default function Navbar() {
         <Toolbar variant="dense" sx={{ gap: 1 }}>
           <IconButton edge="start" size="small" sx={{ display: { lg: "none" } }} onClick={() => setDrawer(true)}><MenuIcon /></IconButton>
           <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'inherit', textDecoration: 'none', mr: 2 }}>
-            <HomeWorkIcon />
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>Kost</Typography>
+            <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.08em', whiteSpace: 'nowrap' }}>CENTAURI KOS</Typography>
           </Box>
           <Box sx={{ display: { xs: 'none', lg: 'flex' }, gap: 0.5, flex: 1 }}>
             {links.map(([to, label]) => (
@@ -70,7 +68,7 @@ export default function Navbar() {
       <Toolbar variant="dense" />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
         <Box sx={{ width: 260 }}>
-          <Toolbar><Typography variant="h6" sx={{ fontWeight: 700 }}>Kost</Typography></Toolbar>
+          <Toolbar><Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.08em' }}>CENTAURI KOS</Typography></Toolbar>
           <Divider />
           <List>
             {links.map(([to, label, icon]) => (

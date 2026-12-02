@@ -23,4 +23,5 @@ ok(array_map(fn ($k) => [
     'rating' => $k['rating'] !== null ? (float) $k['rating'] : null,
     'review_count' => (int) $k['review_count'],
     'facilities' => [],
+    'is_favorite' => true,
 ], $items));

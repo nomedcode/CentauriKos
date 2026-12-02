@@ -10,6 +10,7 @@ export default createTheme({
     divider: '#e0e0e0',
   },
   shape: { borderRadius: 4 },
+  spacing: 6,
   typography: {
     fontFamily: '"Inter", Roboto, Arial, sans-serif',
     button: { textTransform: 'none', fontWeight: 500 },

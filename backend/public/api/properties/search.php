@@ -44,12 +44,14 @@ $order = match (query_str('sort')) {
     default => 'k.created_at DESC',
 };
 
+$uid = (int) (current_user()['id'] ?? 0);
 $base = "SELECT k.id, k.name, k.type, k.address, k.city, k.district, k.created_at,
     MIN(r.price_monthly) AS min_price,
     CAST(SUM(r.total_units) AS SIGNED) - (SELECT COUNT(*) FROM bookings b WHERE b.kos_id = k.id AND b.status IN " . OCCUPYING_STATUSES . " AND b.end_date > CURDATE()) AS available_units,
     (SELECT p.path FROM kos_photos p WHERE p.kos_id = k.id ORDER BY p.sort_order, p.id LIMIT 1) AS cover,
     (SELECT ROUND(AVG(rv.rating), 1) FROM reviews rv WHERE rv.kos_id = k.id) AS rating,
-    (SELECT COUNT(*) FROM reviews rv WHERE rv.kos_id = k.id) AS review_count
+    (SELECT COUNT(*) FROM reviews rv WHERE rv.kos_id = k.id) AS review_count,
+    EXISTS(SELECT 1 FROM favorites fv WHERE fv.user_id = $uid AND fv.kos_id = k.id) AS is_favorite
     FROM kos k
     JOIN users u ON u.id = k.owner_id
     JOIN room_types r ON r.kos_id = k.id AND r.is_deleted = 0
@@ -86,6 +88,7 @@ ok([
         'rating' => $k['rating'] !== null ? (float) $k['rating'] : null,
         'review_count' => (int) $k['review_count'],
         'facilities' => $facilities[$k['id']] ?? [],
+        'is_favorite' => (bool) $k['is_favorite'],
     ], $items),
     'total' => $total,
     'page' => $page,

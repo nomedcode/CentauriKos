@@ -62,3 +62,5 @@ export const WITHDRAWAL_STATUS = {
   paid: { label: 'Ditransfer', color: 'success' },
   rejected: { label: 'Ditolak', color: 'error' },
 }
+
+export const shortRupiah = (n) => n >= 1000000 ? `Rp${(n / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 })}jt` : `Rp${Math.round(n / 1000)}rb`

@@ -23,6 +23,7 @@ import KosAdmin from './pages/admin/KosAdmin'
 import Withdrawals from './pages/admin/Withdrawals'
 import Facilities from './pages/admin/Facilities'
 import Settings from './pages/admin/Settings'
+import { Privacy, Terms } from './pages/Legal'
 
 const role = (roles, el) => <RequireRole roles={roles}>{el}</RequireRole>
 
@@ -45,6 +46,8 @@ export default function App() {
         <Route path="/properties/:id" element={<KosDetail />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/profile" element={role(null, <Profile />)} />
         <Route path="/bookings/:id" element={role(null, <BookingDetail />)} />
 

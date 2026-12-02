@@ -59,3 +59,9 @@ export const gridCols = (xs, sm, md, lg = md) => ({
   gap: 2,
   gridTemplateColumns: { xs: `repeat(${xs}, 1fr)`, sm: `repeat(${sm}, 1fr)`, md: `repeat(${md}, 1fr)`, lg: `repeat(${lg}, 1fr)` },
 })
+
+export const kosGrid = {
+  display: 'grid',
+  gap: 2,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))',
+}
