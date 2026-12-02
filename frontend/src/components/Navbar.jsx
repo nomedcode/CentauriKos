@@ -1,0 +1,87 @@
+import { useState } from 'react'
+import { Link as RouterLink, NavLink, useNavigate } from 'react-router-dom'
+import { AppBar, Avatar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Toolbar, Typography } from '@mui/material'
+import MenuIcon from '@mui/icons-material/Menu'
+import HomeWorkIcon from '@mui/icons-material/HomeWork'
+import { Icon } from '@mui/material'
+import { useAuth } from '../auth'
+
+const LINKS = {
+  guest: [['/cari', 'Cari Kos', 'search']],
+  seeker: [['/cari', 'Cari Kos', 'search'], ['/favorit', 'Favorit', 'favorite_border'], ['/booking', 'Booking Saya', 'receipt_long']],
+  owner: [['/pemilik', 'Dashboard', 'dashboard'], ['/pemilik/kos', 'Kos Saya', 'apartment'], ['/pemilik/booking', 'Booking Masuk', 'event_note'], ['/pemilik/saldo', 'Saldo', 'account_balance_wallet']],
+  admin: [['/admin', 'Dashboard', 'dashboard'], ['/admin/pengguna', 'Pengguna', 'group'], ['/admin/kos', 'Kos', 'apartment'], ['/admin/transaksi', 'Transaksi', 'receipt_long'], ['/admin/penarikan', 'Penarikan', 'payments'], ['/admin/fasilitas', 'Fasilitas', 'category'], ['/admin/pengaturan', 'Pengaturan', 'settings']],
+}
+
+const ROLE_LABEL = { seeker: 'Pencari Kos', owner: 'Pemilik Kos', admin: 'Admin' }
+
+export default function Navbar() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [anchor, setAnchor] = useState(null)
+  const [drawer, setDrawer] = useState(false)
+  const links = LINKS[user?.role || 'guest']
+
+  const doLogout = async () => {
+    setAnchor(null)
+    setDrawer(false)
+    await logout()
+    navigate('/')
+  }
+
+  return (
+    <>
+      <AppBar position="fixed" color="inherit" elevation={1}>
+        <Toolbar sx={{ gap: 1 }}>
+          <IconButton edge="start" sx={{ display: { lg: 'none' } }} onClick={() => setDrawer(true)}><MenuIcon /></IconButton>
+          <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'inherit', textDecoration: 'none', mr: 2 }}>
+            <HomeWorkIcon />
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>Kost</Typography>
+          </Box>
+          <Box sx={{ display: { xs: 'none', lg: 'flex' }, gap: 0.5, flex: 1 }}>
+            {links.map(([to, label]) => (
+              <Button key={to} component={NavLink} to={to} end color="inherit" sx={{ color: 'text.secondary', '&.active': { color: 'text.primary', bgcolor: 'grey.100' } }}>{label}</Button>
+            ))}
+          </Box>
+          <Box sx={{ flex: { xs: 1, lg: 0 } }} />
+          {user ? (
+            <>
+              <IconButton onClick={(e) => setAnchor(e.currentTarget)}>
+                <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.main', fontSize: 15 }}>{user.name[0]?.toUpperCase()}</Avatar>
+              </IconButton>
+              <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+                <Box sx={{ px: 2, py: 1 }}>
+                  <Typography sx={{ fontWeight: 500 }}>{user.name}</Typography>
+                  <Typography variant="body2" color="text.secondary">{ROLE_LABEL[user.role]}</Typography>
+                </Box>
+                <Divider />
+                <MenuItem onClick={() => { setAnchor(null); navigate('/profil') }}>Profil</MenuItem>
+                <MenuItem onClick={doLogout}>Keluar</MenuItem>
+              </Menu>
+            </>
+          ) : (
+            <>
+              <Button component={RouterLink} to="/masuk" color="inherit">Masuk</Button>
+              <Button component={RouterLink} to="/daftar" variant="contained">Daftar</Button>
+            </>
+          )}
+        </Toolbar>
+      </AppBar>
+      <Toolbar />
+      <Drawer open={drawer} onClose={() => setDrawer(false)}>
+        <Box sx={{ width: 260 }}>
+          <Toolbar><Typography variant="h6" sx={{ fontWeight: 700 }}>Kost</Typography></Toolbar>
+          <Divider />
+          <List>
+            {links.map(([to, label, icon]) => (
+              <ListItemButton key={to} component={NavLink} to={to} end onClick={() => setDrawer(false)} sx={{ '&.active': { bgcolor: 'grey.100' } }}>
+                <ListItemIcon><Icon>{icon}</Icon></ListItemIcon>
+                <ListItemText primary={label} />
+              </ListItemButton>
+            ))}
+          </List>
+        </Box>
+      </Drawer>
+    </>
+  )
+}

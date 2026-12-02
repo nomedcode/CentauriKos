@@ -1,0 +1,221 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Alert, Avatar, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Icon, IconButton, MenuItem, Paper, Rating, Stack, TextField, Typography } from '@mui/material'
+import FavoriteIcon from '@mui/icons-material/Favorite'
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
+import StarIcon from '@mui/icons-material/Star'
+import { api, formatDate, KOS_TYPES, post, rupiah, useApi } from '../api'
+import { useAuth } from '../auth'
+import { useToast } from '../components/Toast'
+import { ErrorBox, Loading } from '../components/Common'
+import { Photo } from '../components/KosCard'
+
+const today = () => new Date().toLocaleDateString('en-CA')
+
+function BookingDialog({ room, onClose }) {
+  const navigate = useNavigate()
+  const [form, setForm] = useState({ start_date: today(), months: 1, note: '' })
+  const [quote, setQuote] = useState(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!room) return
+    api('bookings/quote.php', { params: { room_type_id: room.id, months: form.months, start_date: form.start_date } }).then(setQuote).catch(() => setQuote(null))
+  }, [room, form.months, form.start_date])
+
+  const submit = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const b = await post('bookings/create.php', { ...form, room_type_id: room.id })
+      navigate(`/booking/${b.id}`)
+    } catch (e) {
+      setError(e.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={!!room} onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>Ajukan Sewa — {room?.name}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <TextField type="date" label="Tanggal mulai" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today() } }} />
+          <TextField select label="Durasi sewa" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })}>
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <MenuItem key={m} value={m}>{m} bulan</MenuItem>)}
+          </TextField>
+          <TextField label="Catatan untuk pemilik (opsional)" multiline minRows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+          {quote && (
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Stack spacing={0.75}>
+                <Row label={`${rupiah(quote.price_monthly)} × ${quote.months} bulan`} value={rupiah(quote.subtotal)} />
+                <Row label={`Biaya layanan (${quote.fee_percent}%)`} value={rupiah(quote.platform_fee)} />
+                <Divider />
+                <Row label={<b>Total</b>} value={<b>{rupiah(quote.total)}</b>} />
+                <Typography variant="caption" color="text.secondary">Sampai {formatDate(quote.end_date)}. Pembayaran dilakukan setelah pemilik menyetujui pengajuan.</Typography>
+              </Stack>
+            </Paper>
+          )}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Batal</Button>
+        <Button variant="contained" onClick={submit} disabled={saving}>Ajukan</Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+export const Row = ({ label, value }) => (
+  <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
+    <Typography variant="body2" color="text.secondary">{label}</Typography>
+    <Typography variant="body2">{value}</Typography>
+  </Stack>
+)
+
+export default function KosDetail() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { data: kos, setData, loading, error } = useApi('kos/detail.php', { id })
+  const [photo, setPhoto] = useState(0)
+  const [bookRoom, setBookRoom] = useState(null)
+
+  if (loading) return <Loading />
+  if (error) return <Container sx={{ py: 4 }}><ErrorBox message={error} /></Container>
+
+  const toggleFavorite = async () => {
+    if (!user) return navigate('/masuk', { state: { from: `/kos/${id}` } })
+    try {
+      const res = await post('favorites/toggle.php', { kos_id: kos.id })
+      setData({ ...kos, is_favorite: res.is_favorite })
+      toast(res.is_favorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit')
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+  }
+
+  const book = (room) => {
+    if (!user) return navigate('/masuk', { state: { from: `/kos/${id}` } })
+    setBookRoom(room)
+  }
+
+  return (
+    <Container sx={{ py: 4 }}>
+      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 360px' }, alignItems: 'start' }}>
+        <Stack spacing={3} sx={{ minWidth: 0 }}>
+          <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+            <Photo src={kos.photos[photo]?.path} height={380} alt={kos.name} />
+            {kos.photos.length > 1 && (
+              <Stack direction="row" spacing={1} sx={{ p: 1, overflowX: 'auto' }}>
+                {kos.photos.map((p, i) => (
+                  <Box key={p.id} component="img" src={p.path} onClick={() => setPhoto(i)} sx={{ width: 96, height: 64, objectFit: 'cover', borderRadius: 1, cursor: 'pointer', flexShrink: 0, outline: i === photo ? '2px solid' : 'none', outlineColor: 'primary.main' }} />
+                ))}
+              </Stack>
+            )}
+          </Paper>
+
+          <Box>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+              <Chip size="small" label={`Kos ${KOS_TYPES[kos.type]}`} variant="outlined" />
+              {kos.rating && <Stack direction="row" sx={{ alignItems: 'center' }}><StarIcon sx={{ fontSize: 18, color: '#f9a825' }} /><Typography variant="body2">{kos.rating} · {kos.review_count} ulasan</Typography></Stack>}
+              {kos.status !== 'active' && <Chip size="small" color="warning" label={kos.status === 'suspended' ? 'Ditangguhkan admin' : 'Nonaktif'} />}
+            </Stack>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <Typography variant="h4">{kos.name}</Typography>
+              {(!user || user.role === 'seeker') && (
+                <IconButton onClick={toggleFavorite} aria-label="favorit">{kos.is_favorite ? <FavoriteIcon color="error" /> : <FavoriteBorderIcon />}</IconButton>
+              )}
+            </Stack>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary', mt: 0.5 }}>
+              <PlaceOutlinedIcon fontSize="small" />
+              <Typography>{[kos.address, kos.district, kos.city].filter(Boolean).join(', ')}</Typography>
+            </Stack>
+          </Box>
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>Fasilitas</Typography>
+            {kos.facilities.length ? (
+              <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' } }}>
+                {kos.facilities.map((f) => (
+                  <Stack key={f.id} direction="row" spacing={1} sx={{ alignItems: 'center' }}><Icon color="action">{f.icon}</Icon><Typography variant="body2">{f.name}</Typography></Stack>
+                ))}
+              </Box>
+            ) : <Typography color="text.secondary">Belum ada data fasilitas</Typography>}
+          </Paper>
+
+          {kos.description && (
+            <Paper variant="outlined" sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ mb: 1 }}>Deskripsi</Typography>
+              <Typography sx={{ whiteSpace: 'pre-line' }} color="text.secondary">{kos.description}</Typography>
+            </Paper>
+          )}
+          {kos.rules && (
+            <Paper variant="outlined" sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ mb: 1 }}>Peraturan Kos</Typography>
+              <Typography sx={{ whiteSpace: 'pre-line' }} color="text.secondary">{kos.rules}</Typography>
+            </Paper>
+          )}
+
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>Ulasan ({kos.review_count})</Typography>
+            {kos.reviews.length ? (
+              <Stack spacing={2} divider={<Divider />}>
+                {kos.reviews.map((r) => (
+                  <Box key={r.id}>
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                      <Avatar sx={{ width: 32, height: 32, fontSize: 14 }}>{r.seeker_name[0]}</Avatar>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{r.seeker_name}</Typography>
+                        <Typography variant="caption" color="text.secondary">{r.room_name} · {formatDate(r.created_at)}</Typography>
+                      </Box>
+                    </Stack>
+                    <Rating value={r.rating} readOnly size="small" sx={{ mt: 1 }} />
+                    {r.comment && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{r.comment}</Typography>}
+                  </Box>
+                ))}
+              </Stack>
+            ) : <Typography color="text.secondary">Belum ada ulasan</Typography>}
+          </Paper>
+        </Stack>
+
+        <Stack spacing={2} sx={{ position: { md: 'sticky' }, top: { md: 88 } }}>
+          <Paper variant="outlined" sx={{ p: 2.5 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>Pilihan Kamar</Typography>
+            <Stack spacing={2} divider={<Divider />}>
+              {kos.rooms.map((r) => (
+                <Box key={r.id}>
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <Box>
+                      <Typography sx={{ fontWeight: 500 }}>{r.name}</Typography>
+                      {r.size && <Typography variant="body2" color="text.secondary">Ukuran {r.size}</Typography>}
+                    </Box>
+                    <Chip size="small" variant="outlined" color={r.available_units ? 'success' : 'error'} label={r.available_units ? `Sisa ${r.available_units}` : 'Penuh'} />
+                  </Stack>
+                  {r.description && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{r.description}</Typography>}
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
+                    <Typography sx={{ fontWeight: 700 }}>{rupiah(r.price_monthly)}<Typography component="span" variant="body2" color="text.secondary"> / bulan</Typography></Typography>
+                    {(!user || user.role === 'seeker') && <Button variant="contained" size="small" disabled={!r.available_units} onClick={() => book(r)}>Ajukan Sewa</Button>}
+                  </Stack>
+                </Box>
+              ))}
+              {!kos.rooms.length && <Typography color="text.secondary">Belum ada tipe kamar</Typography>}
+            </Stack>
+          </Paper>
+          <Paper variant="outlined" sx={{ p: 2.5, display: 'flex', gap: 1.5, alignItems: 'center' }}>
+            <Avatar>{kos.owner_name[0]}</Avatar>
+            <Box>
+              <Typography sx={{ fontWeight: 500 }}>{kos.owner_name}</Typography>
+              <Typography variant="body2" color="text.secondary">Pemilik sejak {formatDate(kos.owner_since)}</Typography>
+            </Box>
+          </Paper>
+        </Stack>
+      </Box>
+      <BookingDialog room={bookRoom} onClose={() => setBookRoom(null)} />
+    </Container>
+  )
+}

@@ -1,0 +1,61 @@
+import { Alert, Box, Chip, CircularProgress, Icon, Paper, Stack, Typography } from '@mui/material'
+import { BOOKING_STATUS, WITHDRAWAL_STATUS } from '../api'
+
+export function Loading() {
+  return <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
+}
+
+export function ErrorBox({ message }) {
+  return message ? <Alert severity="error" sx={{ my: 2 }}>{message}</Alert> : null
+}
+
+export function PageTitle({ title, subtitle, action }) {
+  return (
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 3, justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
+      <Box>
+        <Typography variant="h5">{title}</Typography>
+        {subtitle && <Typography color="text.secondary">{subtitle}</Typography>}
+      </Box>
+      {action}
+    </Stack>
+  )
+}
+
+export function Empty({ icon = 'inbox', text }) {
+  return (
+    <Paper variant="outlined" sx={{ p: 6, textAlign: 'center', color: 'text.secondary' }}>
+      <Icon sx={{ fontSize: 48, mb: 1 }}>{icon}</Icon>
+      <Typography>{text}</Typography>
+    </Paper>
+  )
+}
+
+export function BookingStatus({ status }) {
+  const s = BOOKING_STATUS[status] || { label: status, color: 'default' }
+  return <Chip size="small" label={s.label} color={s.color} variant="outlined" />
+}
+
+export function WithdrawalStatus({ status }) {
+  const s = WITHDRAWAL_STATUS[status] || { label: status, color: 'default' }
+  return <Chip size="small" label={s.label} color={s.color} variant="outlined" />
+}
+
+export function StatCard({ icon, label, value }) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2.5, display: 'flex', gap: 2, alignItems: 'center' }}>
+      <Box sx={{ width: 48, height: 48, borderRadius: 1, bgcolor: 'grey.100', display: 'grid', placeItems: 'center' }}>
+        <Icon>{icon}</Icon>
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" color="text.secondary">{label}</Typography>
+        <Typography variant="h6" noWrap>{value}</Typography>
+      </Box>
+    </Paper>
+  )
+}
+
+export const gridCols = (xs, sm, md, lg = md) => ({
+  display: 'grid',
+  gap: 2,
+  gridTemplateColumns: { xs: `repeat(${xs}, 1fr)`, sm: `repeat(${sm}, 1fr)`, md: `repeat(${md}, 1fr)`, lg: `repeat(${lg}, 1fr)` },
+})

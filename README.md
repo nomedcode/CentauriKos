@@ -1,0 +1,33 @@
+# Kost
+
+Marketplace kos: Pemilik Kos, Pencari Kos, Admin Web. PHP 8.5 (tanpa framework, PDO) + MySQL 8.4 + React/Vite (MUI).
+
+## Menjalankan
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+- Web: http://localhost:5173
+- API langsung: http://localhost:8080/api/...
+- MySQL: 127.0.0.1:3307
+
+Akun awal (dibuat otomatis):
+- Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` di `.env` (default `admin@kost.local` / `admin12345`)
+- Jika `DEMO_MODE=1`: `pemilik@kost.local` dan `pencari@kost.local`, password `password123`
+
+## Pembayaran QRIS (DOKU)
+
+Isi variabel `DOKU_*` di `.env`. Selama belum diisi dan `DEMO_MODE=1`, QR yang tampil adalah QR demo dan tombol **Bayar (Demo)** muncul di dialog pembayaran.
+
+Alur: pencari mengajukan sewa → pemilik menyetujui → pencari membayar total (sewa + platform fee) via QRIS dalam batas waktu → saldo pemilik bertambah sebesar biaya sewa → pemilik mengajukan penarikan → admin transfer manual dan menandai selesai.
+
+Status pembayaran dicek lewat polling (`payments/reconcile.php`) dan notifikasi DOKU ke `/api/payments/doku-notify.php` (atur `DOKU_NOTIFICATION_URL` ke URL publik).
+
+## Struktur
+
+- `backend/public/api/**.php` — satu file per endpoint
+- `backend/src/` — helper (db, auth/session, booking, doku, payment)
+- `backend/database/schema.sql` — skema + data awal (dijalankan saat volume MySQL pertama kali dibuat)
+- `frontend/src/` — React app
