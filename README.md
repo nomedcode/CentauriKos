@@ -15,7 +15,9 @@ docker compose up -d --build
 
 Akun awal (dibuat otomatis):
 - Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` di `.env` (default `admin@kost.local` / `admin12345`)
-- Jika `DEMO_MODE=1`: `pemilik@kost.local` dan `pencari@kost.local`, password `password123`
+- Jika `DEMO_MODE=1`: pemilik `pemilik@kost.local` … `pemilik6@kost.local`, pencari `pencari@kost.local` … `pencari16@kost.local`, password `password123`
+
+Data demo (40 kos dengan foto, booking, dan ulasan) dibuat saat database masih kosong dari `backend/database/demo/` (`kos.json` + folder `photos/`). Folder ini tidak masuk git; tanpa folder ini, hanya akun demo yang dibuat. Untuk membuat ulang: `docker compose down -v && docker compose up -d`.
 
 ## Pembayaran QRIS (DOKU)
 

@@ -174,4 +174,12 @@ INSERT INTO facilities (name, icon) VALUES
   ('Parkir Mobil', 'directions_car'),
   ('Dapur Bersama', 'kitchen'),
   ('Laundry', 'local_laundry_service'),
-  ('CCTV', 'videocam');
+  ('CCTV', 'videocam'),
+  ('TV', 'tv'),
+  ('Kloset Duduk', 'wc'),
+  ('Shower', 'shower'),
+  ('Jendela', 'window'),
+  ('Kursi', 'chair'),
+  ('Kipas Angin', 'air'),
+  ('Cleaning Service', 'cleaning_services'),
+  ('Kulkas', 'kitchen');

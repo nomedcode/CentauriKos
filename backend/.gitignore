@@ -1,3 +1,4 @@
 public/uploads/*
 !public/uploads/.gitkeep
 .env
+database/demo/
