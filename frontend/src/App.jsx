@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { Box, Button, Container, Typography } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
 import Navbar from './components/Navbar'
@@ -25,6 +26,12 @@ import Facilities from './pages/admin/Facilities'
 import Settings from './pages/admin/Settings'
 import { Privacy, Terms } from './pages/Legal'
 
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
+}
+
 const role = (roles, el) => <RequireRole roles={roles}>{el}</RequireRole>
 
 function NotFound() {
@@ -39,6 +46,7 @@ function NotFound() {
 export default function App() {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <ScrollToTop />
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
