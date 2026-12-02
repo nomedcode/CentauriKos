@@ -11,7 +11,7 @@ export default createTheme({
   },
   shape: { borderRadius: 4 },
   typography: {
-    fontFamily: '"Google Sans", Roboto, Arial, sans-serif',
+    fontFamily: '"Inter", Roboto, Arial, sans-serif',
     button: { textTransform: 'none', fontWeight: 500 },
     h4: { fontWeight: 500 },
     h5: { fontWeight: 500 },

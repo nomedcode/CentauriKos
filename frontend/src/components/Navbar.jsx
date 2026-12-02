@@ -33,20 +33,20 @@ export default function Navbar() {
     <>
       <AppBar position="fixed" color="inherit" elevation={0} sx={{ boxShadow: "0 1px 3px rgba(0, 0, 0, 0.06)" }}>
         <Toolbar variant="dense" sx={{ gap: 1 }}>
-          <IconButton edge="start" sx={{ display: { lg: 'none' } }} onClick={() => setDrawer(true)}><MenuIcon /></IconButton>
+          <IconButton edge="start" size="small" sx={{ display: { lg: "none" } }} onClick={() => setDrawer(true)}><MenuIcon /></IconButton>
           <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'inherit', textDecoration: 'none', mr: 2 }}>
             <HomeWorkIcon />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>Kost</Typography>
           </Box>
           <Box sx={{ display: { xs: 'none', lg: 'flex' }, gap: 0.5, flex: 1 }}>
             {links.map(([to, label]) => (
-              <Button key={to} component={NavLink} to={to} end color="inherit" sx={{ color: 'text.secondary', '&.active': { color: 'text.primary', bgcolor: 'grey.100' } }}>{label}</Button>
+              <Button key={to} size="small" component={NavLink} to={to} end color="inherit" sx={{ py: 0.5,  color: 'text.secondary', '&.active': { color: 'text.primary', bgcolor: 'grey.100' } }}>{label}</Button>
             ))}
           </Box>
           <Box sx={{ flex: { xs: 1, lg: 0 } }} />
           {user ? (
             <>
-              <IconButton onClick={(e) => setAnchor(e.currentTarget)}>
+              <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)}>
                 <Avatar sx={{ width: 30, height: 30, bgcolor: 'primary.main', fontSize: 15 }}>{user.name[0]?.toUpperCase()}</Avatar>
               </IconButton>
               <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
@@ -61,8 +61,8 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Button component={RouterLink} to="/masuk" color="inherit">Masuk</Button>
-              <Button component={RouterLink} to="/daftar" variant="contained">Daftar</Button>
+              <Button size="small" component={RouterLink} to="/masuk" color="inherit">Masuk</Button>
+              <Button size="small" component={RouterLink} to="/daftar" variant="contained">Daftar</Button>
             </>
           )}
         </Toolbar>
