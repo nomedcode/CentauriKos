@@ -1,0 +1,28 @@
+# Centauri Kos developer docs
+
+Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indonesia. Owners list kos and room types, seekers book and pay with QRIS (DOKU), and admins moderate and pay out owner balances.
+
+| Doc | Read it when |
+| --- | --- |
+| [setup.md](setup.md) | Running the stack, demo accounts, resetting or changing the database |
+| [architecture.md](architecture.md) | Getting the big picture: services, folders, how a request flows |
+| [domain.md](domain.md) | Working on bookings, payments, fees, balances, regions |
+| [backend.md](backend.md) | Adding or changing a PHP endpoint; endpoint reference |
+| [frontend.md](frontend.md) | Adding pages, routes, forms, or UI components |
+| [conventions.md](conventions.md) | Code and UI style rules, commits, how to verify changes |
+
+## Stack at a glance
+
+- **Backend:** PHP 8.5 on Apache, no framework, PDO + MySQL 8.4. One `.php` file per endpoint under `backend/public/api/`.
+- **Frontend:** React 19 + Vite + MUI v9 + React Router v7. Indonesian (Bahasa Indonesia) UI.
+- **Runtime:** everything runs under `docker compose` (db, backend, frontend).
+- **Roles:** `owner` (pemilik kos), `seeker` (pencari kos), `admin`.
+
+## Quick start
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Open http://localhost:5173 and sign in as `pemilik@kost.local` or `pencari@kost.local` with password `password123` (demo mode), or as the admin from `.env`.

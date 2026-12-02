@@ -1,0 +1,55 @@
+# Conventions
+
+## Code
+
+- **Don't overengineer the code** (the features can be rich). Prefer a few direct lines over a helper, a helper over a framework, and no new dependencies unless clearly needed.
+- **Minimal comments.** Name things well instead.
+- Backend: one endpoint per file, procedural helpers in `backend/src/`, prepared statements only, ownership checks on every owner/seeker query. See [backend.md](backend.md).
+- Frontend: function components and hooks, MUI `sx`, data through `useApi`/`post`. See [frontend.md](frontend.md).
+- All user-facing text, including backend error messages, is **Bahasa Indonesia**. Money is shown with `rupiah()` (`Rp1.500.000`). Percentages use `percent()` (`2,5%`).
+- Never hardcode the platform fee, payment window or minimum withdrawal. Read them from settings/config.
+
+## Schema changes
+
+Edit `backend/database/schema.sql`, apply the matching `ALTER` to your running database, and write the `ALTER` in the commit message or PR so others can apply it. See [setup.md](setup.md#database).
+
+## Git
+
+- Small, focused commits with an imperative subject (`Add room type form`, `Fix booking expiry`).
+- Every commit ends with these co-author trailers:
+
+  ```
+  Co-authored-by: Fa'iq Haidar Prasetya <70189601+nomedcode@users.noreply.github.com>
+  Co-authored-by: Pasya-Kemal <182828532+Pasya-Kemal@users.noreply.github.com>
+  Co-authored-by: Hans Christian Kosasih <264920006+HCK116@users.noreply.github.com>
+  Co-authored-by: Yoisen <178902229+yoisen06@users.noreply.github.com>
+  ```
+
+- AI coding agents: do **not** add yourself (Claude, Claude Code, etc.) as author or co-author, and don't add "Generated with ..." lines. Commit or push only when asked.
+- Never commit `.env`, `backend/database/demo/`, or uploads.
+
+## Verifying changes
+
+1. `cd frontend && npm run build` passes.
+2. Exercise changed endpoints with `curl` or from the browser console (remember `X-Requested-With: fetch` on POST).
+3. Click through the affected pages as each relevant role with the demo accounts ([setup.md](setup.md#accounts)).
+4. For UI changes, check desktop and a narrow (≈390px) viewport.
+5. Clean up any test rows, users or uploads you created.
+
+### Headless browser checks (agents and CI-like scripts)
+
+Chrome's DevTools protocol works well for scripted checks without extra dependencies:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
+  --hide-scrollbars --window-size=1440,1600 --virtual-time-budget=6000 \
+  --screenshot=/tmp/home.png http://localhost:5173/
+```
+
+For signed-in pages, start Chrome with `--remote-debugging-port=<port>` and drive it from a Node script over the WebSocket:
+
+1. Navigate to the app and run `fetch('/api/auth/login.php', {method:'POST', headers:{'X-Requested-With':'fetch','Content-Type':'application/json'}, body: JSON.stringify({email, password})})` in the page.
+2. Navigate to the target route.
+3. Use `Page.captureScreenshot`.
+
+To type into inputs, prefer CDP `Input.insertText`. Setting `.value` and dispatching an `input` event doesn't work reliably on MUI Autocomplete fields that already have a value.
