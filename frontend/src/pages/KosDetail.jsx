@@ -30,7 +30,7 @@ function BookingDialog({ room, onClose }) {
     setError('')
     try {
       const b = await post('bookings/create.php', { ...form, room_type_id: room.id })
-      navigate(`/booking/${b.id}`)
+      navigate(`/bookings/${b.id}`)
     } catch (e) {
       setError(e.message)
       setSaving(false)
@@ -81,7 +81,7 @@ export default function KosDetail() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
-  const { data: kos, setData, loading, error } = useApi('kos/detail.php', { id })
+  const { data: kos, setData, loading, error } = useApi('properties/detail.php', { id })
   const [photo, setPhoto] = useState(0)
   const [bookRoom, setBookRoom] = useState(null)
 
@@ -89,7 +89,7 @@ export default function KosDetail() {
   if (error) return <Container sx={{ py: 4 }}><ErrorBox message={error} /></Container>
 
   const toggleFavorite = async () => {
-    if (!user) return navigate('/masuk', { state: { from: `/kos/${id}` } })
+    if (!user) return navigate('/login', { state: { from: `/properties/${id}` } })
     try {
       const res = await post('favorites/toggle.php', { kos_id: kos.id })
       setData({ ...kos, is_favorite: res.is_favorite })
@@ -100,7 +100,7 @@ export default function KosDetail() {
   }
 
   const book = (room) => {
-    if (!user) return navigate('/masuk', { state: { from: `/kos/${id}` } })
+    if (!user) return navigate('/login', { state: { from: `/properties/${id}` } })
     setBookRoom(room)
   }
 

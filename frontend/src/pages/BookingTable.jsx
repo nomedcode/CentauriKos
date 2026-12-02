@@ -38,7 +38,7 @@ export default function BookingTable({ title, admin }) {
             </TableHead>
             <TableBody>
               {data.map((b) => (
-                <TableRow key={b.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/booking/${b.id}`)}>
+                <TableRow key={b.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/bookings/${b.id}`)}>
                   <TableCell>{b.code}</TableCell>
                   <TableCell>{b.kos_name}<br /><small>{b.room_name}</small></TableCell>
                   <TableCell>{b.seeker_name}</TableCell>

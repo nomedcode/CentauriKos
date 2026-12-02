@@ -67,7 +67,7 @@ export default function BookingDetail() {
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
           <Box>
             <Typography variant="caption" color="text.secondary">{b.code} · diajukan {formatDateTime(b.created_at)}</Typography>
-            <Typography variant="h5"><Link component={RouterLink} to={`/kos/${b.kos_id}`} color="inherit" underline="hover">{b.kos_name}</Link></Typography>
+            <Typography variant="h5"><Link component={RouterLink} to={`/properties/${b.kos_id}`} color="inherit" underline="hover">{b.kos_name}</Link></Typography>
           </Box>
           <BookingStatus status={b.status} />
         </Stack>

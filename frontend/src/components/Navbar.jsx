@@ -7,10 +7,10 @@ import { Icon } from '@mui/material'
 import { useAuth } from '../auth'
 
 const LINKS = {
-  guest: [['/cari', 'Cari Kos', 'search']],
-  seeker: [['/cari', 'Cari Kos', 'search'], ['/favorit', 'Favorit', 'favorite_border'], ['/booking', 'Booking Saya', 'receipt_long']],
-  owner: [['/pemilik', 'Dashboard', 'dashboard'], ['/pemilik/kos', 'Kos Saya', 'apartment'], ['/pemilik/booking', 'Booking Masuk', 'event_note'], ['/pemilik/saldo', 'Saldo', 'account_balance_wallet']],
-  admin: [['/admin', 'Dashboard', 'dashboard'], ['/admin/pengguna', 'Pengguna', 'group'], ['/admin/kos', 'Kos', 'apartment'], ['/admin/transaksi', 'Transaksi', 'receipt_long'], ['/admin/penarikan', 'Penarikan', 'payments'], ['/admin/fasilitas', 'Fasilitas', 'category'], ['/admin/pengaturan', 'Pengaturan', 'settings']],
+  guest: [['/search', 'Cari Kos', 'search']],
+  seeker: [['/search', 'Cari Kos', 'search'], ['/favorites', 'Favorit', 'favorite_border'], ['/bookings', 'Booking Saya', 'receipt_long']],
+  owner: [['/owner', 'Dashboard', 'dashboard'], ['/owner/properties', 'Kos Saya', 'apartment'], ['/owner/bookings', 'Booking Masuk', 'event_note'], ['/owner/balance', 'Saldo', 'account_balance_wallet']],
+  admin: [['/admin', 'Dashboard', 'dashboard'], ['/admin/users', 'Pengguna', 'group'], ['/admin/properties', 'Kos', 'apartment'], ['/admin/transactions', 'Transaksi', 'receipt_long'], ['/admin/withdrawals', 'Penarikan', 'payments'], ['/admin/facilities', 'Fasilitas', 'category'], ['/admin/settings', 'Pengaturan', 'settings']],
 }
 
 const ROLE_LABEL = { seeker: 'Pencari Kos', owner: 'Pemilik Kos', admin: 'Admin' }
@@ -55,14 +55,14 @@ export default function Navbar() {
                   <Typography variant="body2" color="text.secondary">{ROLE_LABEL[user.role]}</Typography>
                 </Box>
                 <Divider />
-                <MenuItem onClick={() => { setAnchor(null); navigate('/profil') }}>Profil</MenuItem>
+                <MenuItem onClick={() => { setAnchor(null); navigate('/profile') }}>Profil</MenuItem>
                 <MenuItem onClick={doLogout}>Keluar</MenuItem>
               </Menu>
             </>
           ) : (
             <>
-              <Button size="small" component={RouterLink} to="/masuk" color="inherit">Masuk</Button>
-              <Button size="small" component={RouterLink} to="/daftar" variant="contained">Daftar</Button>
+              <Button size="small" component={RouterLink} to="/login" color="inherit">Masuk</Button>
+              <Button size="small" component={RouterLink} to="/register" variant="contained">Daftar</Button>
             </>
           )}
         </Toolbar>

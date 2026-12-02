@@ -10,11 +10,11 @@ const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default']
 export default function KosAdmin() {
   const toast = useToast()
   const [q, setQ] = useState('')
-  const { data, loading, error, reload } = useApi('admin/kos/list.php', { q })
+  const { data, loading, error, reload } = useApi('admin/properties/list.php', { q })
 
   const setStatus = async (k, status) => {
     try {
-      await post('admin/kos/status.php', { id: k.id, status })
+      await post('admin/properties/status.php', { id: k.id, status })
       toast(status === 'suspended' ? 'Kos ditangguhkan' : 'Kos diaktifkan')
       reload()
     } catch (e) {
@@ -45,7 +45,7 @@ export default function KosAdmin() {
             <TableBody>
               {(data || []).map((k) => (
                 <TableRow key={k.id}>
-                  <TableCell><Link component={RouterLink} to={`/kos/${k.id}`}>{k.name}</Link></TableCell>
+                  <TableCell><Link component={RouterLink} to={`/properties/${k.id}`}>{k.name}</Link></TableCell>
                   <TableCell>{KOS_TYPES[k.type]}</TableCell>
                   <TableCell>{k.city}</TableCell>
                   <TableCell>{k.owner_name}<br /><small>{k.owner_email}</small></TableCell>

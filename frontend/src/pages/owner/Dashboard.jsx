@@ -10,7 +10,7 @@ export default function OwnerDashboard() {
   if (loading) return <Loading />
   return (
     <Container sx={{ py: 4 }}>
-      <PageTitle title={`Halo, ${user.name}`} subtitle="Ringkasan usaha kos Anda" action={<Button variant="contained" component={RouterLink} to="/pemilik/kos/baru">Tambah Kos</Button>} />
+      <PageTitle title={`Halo, ${user.name}`} subtitle="Ringkasan usaha kos Anda" action={<Button variant="contained" component={RouterLink} to="/owner/properties/new">Tambah Kos</Button>} />
       <ErrorBox message={error} />
       {data && (
         <>
@@ -26,7 +26,7 @@ export default function OwnerDashboard() {
             <Paper variant="outlined" sx={{ p: 2.5, mt: 3 }}>
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
                 <Typography>Ada {data.pending_bookings} pengajuan sewa yang menunggu persetujuan Anda.</Typography>
-                <Button component={RouterLink} to="/pemilik/booking?status=pending">Lihat</Button>
+                <Button component={RouterLink} to="/owner/bookings?status=pending">Lihat</Button>
               </Stack>
             </Paper>
           )}

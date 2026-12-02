@@ -34,7 +34,7 @@ export default function Login() {
           <TextField label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <TextField label="Kata sandi" type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <Button type="submit" variant="contained" size="large" disabled={loading}>Masuk</Button>
-          <Typography variant="body2" sx={{ textAlign: 'center' }}>Belum punya akun? <Link component={RouterLink} to="/daftar">Daftar</Link></Typography>
+          <Typography variant="body2" sx={{ textAlign: 'center' }}>Belum punya akun? <Link component={RouterLink} to="/register">Daftar</Link></Typography>
         </Stack>
       </Paper>
     </Container>

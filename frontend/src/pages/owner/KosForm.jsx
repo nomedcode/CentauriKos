@@ -57,7 +57,7 @@ export default function KosForm() {
   const [room, setRoom] = useState(null)
   const [uploading, setUploading] = useState(false)
 
-  const load = () => api('kos/detail.php', { params: { id } }).then((k) => {
+  const load = () => api('properties/detail.php', { params: { id } }).then((k) => {
     setKos(k)
     setForm({ ...EMPTY_KOS, ...k, description: k.description || '', rules: k.rules || '', district: k.district || '', facilities: k.facilities.map((f) => f.id) })
   })
@@ -69,9 +69,9 @@ export default function KosForm() {
   const save = async (e) => {
     e.preventDefault()
     try {
-      const res = await post('owner/kos/save.php', { ...form, id: id || undefined })
+      const res = await post('owner/properties/save.php', { ...form, id: id || undefined })
       toast('Data kos disimpan')
-      if (!id) navigate(`/pemilik/kos/${res.id}`, { replace: true })
+      if (!id) navigate(`/owner/properties/${res.id}`, { replace: true })
       else load()
     } catch (err) {
       toast(err.message, 'error')

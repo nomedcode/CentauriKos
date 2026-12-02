@@ -41,7 +41,7 @@ export default function Register() {
           <TextField label="No. HP / WhatsApp" required value={form.phone} onChange={set('phone')} />
           <TextField label="Kata sandi" type="password" required helperText="Minimal 8 karakter" value={form.password} onChange={set('password')} />
           <Button type="submit" variant="contained" size="large" disabled={loading}>Daftar</Button>
-          <Typography variant="body2" sx={{ textAlign: 'center' }}>Sudah punya akun? <Link component={RouterLink} to="/masuk">Masuk</Link></Typography>
+          <Typography variant="body2" sx={{ textAlign: 'center' }}>Sudah punya akun? <Link component={RouterLink} to="/login">Masuk</Link></Typography>
         </Stack>
       </Paper>
     </Container>

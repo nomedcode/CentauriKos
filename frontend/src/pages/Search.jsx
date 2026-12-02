@@ -9,9 +9,9 @@ const SORTS = { terbaru: 'Terbaru', termurah: 'Harga terendah', termahal: 'Harga
 export default function Search() {
   const [params, setParams] = useSearchParams()
   const filters = Object.fromEntries(params)
-  const { data: cities } = useApi('kos/cities.php')
+  const { data: cities } = useApi('properties/cities.php')
   const { data: facilities } = useApi('facilities.php')
-  const { data, loading, error } = useApi('kos/search.php', { ...filters, limit: 12 })
+  const { data, loading, error } = useApi('properties/search.php', { ...filters, limit: 12 })
   const selected = (filters.facilities || '').split(',').filter(Boolean)
 
   const set = (key, value) => {

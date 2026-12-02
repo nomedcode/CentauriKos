@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => useContext(AuthContext)
 
-export const homeFor = (user) => ({ owner: '/pemilik', admin: '/admin' })[user?.role] || '/'
+export const homeFor = (user) => ({ owner: '/owner', admin: '/admin' })[user?.role] || '/'
 
 export function RequireRole({ roles, children }) {
   const { user } = useAuth()
@@ -42,7 +42,7 @@ export function RequireRole({ roles, children }) {
   if (user === undefined) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}><CircularProgress /></Box>
   }
-  if (!user) return <Navigate to="/masuk" state={{ from: location.pathname }} replace />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user)} replace />
   return children
 }

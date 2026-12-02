@@ -14,7 +14,7 @@ export default function Bookings() {
         <Stack spacing={2}>
           {data.map((b) => (
             <Card key={b.id}>
-              <CardActionArea component={RouterLink} to={`/booking/${b.id}`} sx={{ display: 'flex', alignItems: 'stretch', justifyContent: 'flex-start' }}>
+              <CardActionArea component={RouterLink} to={`/bookings/${b.id}`} sx={{ display: 'flex', alignItems: 'stretch', justifyContent: 'flex-start' }}>
                 <Box sx={{ width: { xs: 100, sm: 160 }, flexShrink: 0 }}><Photo src={b.cover} height="100%" /></Box>
                 <Box sx={{ p: 2, flex: 1, minWidth: 0 }}>
                   <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>

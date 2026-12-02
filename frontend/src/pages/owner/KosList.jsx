@@ -9,12 +9,12 @@ const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default']
 
 export default function KosList() {
   const toast = useToast()
-  const { data, loading, error, reload } = useApi('owner/kos/list.php')
+  const { data, loading, error, reload } = useApi('owner/properties/list.php')
 
   const remove = async (k) => {
     if (!window.confirm(`Hapus ${k.name}?`)) return
     try {
-      await post('owner/kos/delete.php', { id: k.id })
+      await post('owner/properties/delete.php', { id: k.id })
       toast('Kos dihapus')
       reload()
     } catch (e) {
@@ -24,7 +24,7 @@ export default function KosList() {
 
   return (
     <Container sx={{ py: 4 }}>
-      <PageTitle title="Kos Saya" action={<Button variant="contained" component={RouterLink} to="/pemilik/kos/baru">Tambah Kos</Button>} />
+      <PageTitle title="Kos Saya" action={<Button variant="contained" component={RouterLink} to="/owner/properties/new">Tambah Kos</Button>} />
       <ErrorBox message={error} />
       {loading ? <Loading /> : data?.length ? (
         <Box sx={gridCols(1, 2, 3)}>
@@ -43,8 +43,8 @@ export default function KosList() {
                 <Typography variant="body2" color="text.secondary">{k.min_price ? `Mulai ${rupiah(k.min_price)}/bulan` : 'Belum ada tipe kamar'}</Typography>
               </CardContent>
               <CardActions>
-                <Button component={RouterLink} to={`/pemilik/kos/${k.id}`}>Kelola</Button>
-                <Button component={RouterLink} to={`/kos/${k.id}`}>Lihat</Button>
+                <Button component={RouterLink} to={`/owner/properties/${k.id}`}>Kelola</Button>
+                <Button component={RouterLink} to={`/properties/${k.id}`}>Lihat</Button>
                 <Button color="error" sx={{ ml: 'auto' }} onClick={() => remove(k)}>Hapus</Button>
               </CardActions>
             </Card>

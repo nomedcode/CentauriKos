@@ -7,7 +7,7 @@ import KosCard from '../components/KosCard'
 import { Empty, gridCols, Loading } from '../components/Common'
 
 function Section({ title, params }) {
-  const { data, loading } = useApi('kos/search.php', params)
+  const { data, loading } = useApi('properties/search.php', params)
   return (
     <Box sx={{ mt: 5 }}>
       <Typography variant="h6" sx={{ mb: 2 }}>{title}</Typography>
@@ -20,13 +20,13 @@ function Section({ title, params }) {
 
 export default function Home() {
   const navigate = useNavigate()
-  const { data: cities } = useApi('kos/cities.php')
+  const { data: cities } = useApi('properties/cities.php')
   const [q, setQ] = useState('')
   const [city, setCity] = useState('')
 
   const search = (e) => {
     e.preventDefault()
-    navigate('/cari?' + new URLSearchParams(Object.entries({ q, city }).filter(([, v]) => v)))
+    navigate('/search?' + new URLSearchParams(Object.entries({ q, city }).filter(([, v]) => v)))
   }
 
   return (
@@ -44,7 +44,7 @@ export default function Home() {
         </Stack>
         {cities?.length > 0 && (
           <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', rowGap: 1 }}>
-            {cities.slice(0, 8).map((c) => <Chip key={c} label={c} variant="outlined" onClick={() => navigate('/cari?city=' + encodeURIComponent(c))} />)}
+            {cities.slice(0, 8).map((c) => <Chip key={c} label={c} variant="outlined" onClick={() => navigate('/search?city=' + encodeURIComponent(c))} />)}
           </Stack>
         )}
       </Paper>

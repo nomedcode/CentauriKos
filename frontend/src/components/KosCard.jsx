@@ -16,7 +16,7 @@ export function Photo({ src, height = 180, alt = '' }) {
 export default function KosCard({ kos }) {
   return (
     <Card sx={{ height: '100%' }}>
-      <CardActionArea component={RouterLink} to={`/kos/${kos.id}`} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
+      <CardActionArea component={RouterLink} to={`/properties/${kos.id}`} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
         <Photo src={kos.cover} alt={kos.name} />
         <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>

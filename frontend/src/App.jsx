@@ -41,30 +41,30 @@ export default function App() {
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/cari" element={<Search />} />
-        <Route path="/kos/:id" element={<KosDetail />} />
-        <Route path="/masuk" element={<Login />} />
-        <Route path="/daftar" element={<Register />} />
-        <Route path="/profil" element={role(null, <Profile />)} />
-        <Route path="/booking/:id" element={role(null, <BookingDetail />)} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/properties/:id" element={<KosDetail />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/profile" element={role(null, <Profile />)} />
+        <Route path="/bookings/:id" element={role(null, <BookingDetail />)} />
 
-        <Route path="/favorit" element={role(['seeker'], <Favorites />)} />
-        <Route path="/booking" element={role(['seeker'], <Bookings />)} />
+        <Route path="/favorites" element={role(['seeker'], <Favorites />)} />
+        <Route path="/bookings" element={role(['seeker'], <Bookings />)} />
 
-        <Route path="/pemilik" element={role(['owner'], <OwnerDashboard />)} />
-        <Route path="/pemilik/kos" element={role(['owner'], <KosList />)} />
-        <Route path="/pemilik/kos/baru" element={role(['owner'], <KosForm key="new" />)} />
-        <Route path="/pemilik/kos/:id" element={role(['owner'], <KosForm />)} />
-        <Route path="/pemilik/booking" element={role(['owner'], <BookingTable title="Booking Masuk" />)} />
-        <Route path="/pemilik/saldo" element={role(['owner'], <Balance />)} />
+        <Route path="/owner" element={role(['owner'], <OwnerDashboard />)} />
+        <Route path="/owner/properties" element={role(['owner'], <KosList />)} />
+        <Route path="/owner/properties/new" element={role(['owner'], <KosForm key="new" />)} />
+        <Route path="/owner/properties/:id" element={role(['owner'], <KosForm />)} />
+        <Route path="/owner/bookings" element={role(['owner'], <BookingTable title="Booking Masuk" />)} />
+        <Route path="/owner/balance" element={role(['owner'], <Balance />)} />
 
         <Route path="/admin" element={role(['admin'], <AdminDashboard />)} />
-        <Route path="/admin/pengguna" element={role(['admin'], <Users />)} />
-        <Route path="/admin/kos" element={role(['admin'], <KosAdmin />)} />
-        <Route path="/admin/transaksi" element={role(['admin'], <BookingTable title="Transaksi" admin />)} />
-        <Route path="/admin/penarikan" element={role(['admin'], <Withdrawals />)} />
-        <Route path="/admin/fasilitas" element={role(['admin'], <Facilities />)} />
-        <Route path="/admin/pengaturan" element={role(['admin'], <Settings />)} />
+        <Route path="/admin/users" element={role(['admin'], <Users />)} />
+        <Route path="/admin/properties" element={role(['admin'], <KosAdmin />)} />
+        <Route path="/admin/transactions" element={role(['admin'], <BookingTable title="Transaksi" admin />)} />
+        <Route path="/admin/withdrawals" element={role(['admin'], <Withdrawals />)} />
+        <Route path="/admin/facilities" element={role(['admin'], <Facilities />)} />
+        <Route path="/admin/settings" element={role(['admin'], <Settings />)} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>
