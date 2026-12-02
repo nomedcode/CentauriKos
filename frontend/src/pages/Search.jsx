@@ -1,29 +1,63 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Box, Button, Checkbox, Chip, Drawer, FormControlLabel, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material'
+import { Badge, Box, Button, Checkbox, Chip, CircularProgress, Drawer, FormControlLabel, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import TuneIcon from '@mui/icons-material/Tune'
 import CheckIcon from '@mui/icons-material/Check'
-import { KOS_TYPES, useApi } from '../api'
+import { api, KOS_TYPES, useApi } from '../api'
 import KosCard from '../components/KosCard'
 import { Empty, ErrorBox, kosGrid, Loading } from '../components/Common'
 
 const SORTS = { terbaru: 'Terbaru', termurah: 'Harga terendah', termahal: 'Harga tertinggi', rating: 'Rating tertinggi' }
 const SIDEBAR = 300
 const NAVBAR = 48
+const PAGE_SIZE = 12
 
 export default function Search() {
   const [params, setParams] = useSearchParams()
   const filters = Object.fromEntries(params)
+  delete filters.page
+  const key = new URLSearchParams(filters).toString()
   const { data: cities } = useApi('properties/cities.php')
   const { data: facilities } = useApi('facilities.php')
-  const { data, loading, error } = useApi('properties/search.php', { ...filters, limit: 12 })
+  const [cursor, setCursor] = useState({ key, page: 1 })
+  const page = cursor.key === key ? cursor.page : 1
+  const [result, setResult] = useState({ key: null, items: [], total: 0, pages: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const sentinel = useRef(null)
+  const hasMore = result.key === key && page < result.pages
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    api('properties/search.php', { params: { ...Object.fromEntries(new URLSearchParams(key)), page, limit: PAGE_SIZE } })
+      .then((d) => {
+        if (cancelled) return
+        setResult((prev) => ({ key, items: page === 1 ? d.items : [...prev.items, ...d.items], total: d.total, pages: d.pages }))
+      })
+      .catch((e) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoading(false))
+    return () => { cancelled = true }
+  }, [key, page])
+
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || loading || !hasMore) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setCursor({ key, page: page + 1 })
+    }, { rootMargin: '600px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [loading, hasMore, key, page])
+
+  const fresh = result.key === key
   const selected = (filters.facilities || '').split(',').filter(Boolean)
   const [mobileOpen, setMobileOpen] = useState(false)
   const activeCount = Object.keys(filters).filter((k) => !['sort', 'page'].includes(k)).length
 
-  const set = (key, value) => {
-    const next = { ...filters, [key]: value }
-    if (key !== 'page') delete next.page
+  const set = (name, value) => {
+    const next = { ...filters, [name]: value }
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null)))
   }
   const toggleFacility = (id) => {
@@ -35,7 +69,7 @@ export default function Search() {
     <Stack spacing={2} sx={{ p: 2.5 }}>
       <Box>
         <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>Filter</Typography>
-        <Typography variant="body2" color="text.secondary">{data ? `${data.total} kos ditemukan` : 'Memuat...'}</Typography>
+        <Typography variant="body2" color="text.secondary">{fresh ? `${result.total} kos ditemukan` : 'Memuat...'}</Typography>
       </Box>
       <TextField select label="Urutkan" value={filters.sort || 'terbaru'} onChange={(e) => set('sort', e.target.value)}>
         {Object.entries(SORTS).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
@@ -78,13 +112,15 @@ export default function Search() {
       <Box component="main" sx={{ ml: { md: `${SIDEBAR}px` }, px: { xs: 2, sm: 3 }, py: 3 }}>
         <Stack direction="row" sx={{ mb: 2, alignItems: 'center', gap: 2, display: { md: 'none' } }}>
           <Button variant="outlined" startIcon={<Badge badgeContent={activeCount} color="primary"><TuneIcon /></Badge>} onClick={() => setMobileOpen(true)}>Filter</Button>
-          <Typography color="text.secondary">{data ? `${data.total} kos ditemukan` : ''}</Typography>
+          <Typography color="text.secondary">{fresh ? `${result.total} kos ditemukan` : ''}</Typography>
         </Stack>
         <ErrorBox message={error} />
-        {loading ? <Loading /> : data?.items.length ? (
+        {!fresh || (loading && page === 1) ? <Loading /> : result.items.length ? (
           <>
-            <Box sx={kosGrid}>{data.items.map((k) => <KosCard key={k.id} kos={k} />)}</Box>
-            {data.pages > 1 && <Pagination sx={{ mt: 3, display: 'flex', justifyContent: 'center' }} count={data.pages} page={data.page} onChange={(_, p) => set('page', String(p))} />}
+            <Box sx={kosGrid}>{result.items.map((k) => <KosCard key={k.id} kos={k} />)}</Box>
+            <Box ref={sentinel} sx={{ display: 'flex', justifyContent: 'center', py: 3, color: 'text.secondary' }}>
+              {loading ? <CircularProgress size={28} /> : !hasMore && result.pages > 1 && <Typography variant="body2">Semua kos sudah ditampilkan</Typography>}
+            </Box>
           </>
         ) : <Empty icon="search_off" text="Tidak ada kos yang cocok dengan filter" />}
       </Box>
