@@ -183,7 +183,7 @@ export default function KosDetail() {
           </Paper>
         </Stack>
 
-        <Stack spacing={2} sx={{ position: { md: 'sticky' }, top: { md: 88 } }}>
+        <Stack spacing={2} sx={{ position: { md: 'sticky' }, top: { md: 72 } }}>
           <Paper variant="outlined" sx={{ p: 2.5 }}>
             <Typography variant="h6" sx={{ mb: 2 }}>Pilihan Kamar</Typography>
             <Stack spacing={2} divider={<Divider />}>

@@ -31,8 +31,8 @@ export default function Navbar() {
 
   return (
     <>
-      <AppBar position="fixed" color="inherit" elevation={1}>
-        <Toolbar sx={{ gap: 1 }}>
+      <AppBar position="fixed" color="inherit" elevation={0} sx={{ boxShadow: "0 1px 3px rgba(0, 0, 0, 0.06)" }}>
+        <Toolbar variant="dense" sx={{ gap: 1 }}>
           <IconButton edge="start" sx={{ display: { lg: 'none' } }} onClick={() => setDrawer(true)}><MenuIcon /></IconButton>
           <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'inherit', textDecoration: 'none', mr: 2 }}>
             <HomeWorkIcon />
@@ -47,7 +47,7 @@ export default function Navbar() {
           {user ? (
             <>
               <IconButton onClick={(e) => setAnchor(e.currentTarget)}>
-                <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.main', fontSize: 15 }}>{user.name[0]?.toUpperCase()}</Avatar>
+                <Avatar sx={{ width: 30, height: 30, bgcolor: 'primary.main', fontSize: 15 }}>{user.name[0]?.toUpperCase()}</Avatar>
               </IconButton>
               <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
                 <Box sx={{ px: 2, py: 1 }}>
@@ -67,7 +67,7 @@ export default function Navbar() {
           )}
         </Toolbar>
       </AppBar>
-      <Toolbar />
+      <Toolbar variant="dense" />
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
         <Box sx={{ width: 260 }}>
           <Toolbar><Typography variant="h6" sx={{ fontWeight: 700 }}>Kost</Typography></Toolbar>

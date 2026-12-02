@@ -27,7 +27,7 @@ export default function Search() {
   return (
     <Container sx={{ py: 4 }}>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '280px 1fr' }, alignItems: 'start' }}>
-        <Paper variant="outlined" sx={{ p: 2.5, position: { md: 'sticky' }, top: { md: 88 } }}>
+        <Paper variant="outlined" sx={{ p: 2.5, position: { md: 'sticky' }, top: { md: 72 } }}>
           <Stack spacing={2}>
             <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>Filter</Typography>
             <TextField label="Kata kunci" defaultValue={filters.q || ''} key={filters.q || ''} onKeyDown={(e) => e.key === 'Enter' && set('q', e.target.value)} onBlur={(e) => e.target.value !== (filters.q || '') && set('q', e.target.value)} />
