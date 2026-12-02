@@ -40,6 +40,7 @@ export function useApi(path, params) {
   return { data, setData, loading, error, reload }
 }
 
+export const percent = (n) => new Intl.NumberFormat('id-ID').format(n || 0) + '%'
 export const rupiah = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(n || 0)
 
 export const formatDate = (s) => s ? new Date(s.replace(' ', 'T')).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'

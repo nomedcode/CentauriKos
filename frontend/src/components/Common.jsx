@@ -1,4 +1,4 @@
-import { Alert, Box, Chip, Icon, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Avatar, Box, Chip, Icon, Paper, Stack, Typography } from '@mui/material'
 import { BOOKING_STATUS, WITHDRAWAL_STATUS } from '../api'
 
 export function ErrorBox({ message }) {
@@ -61,3 +61,7 @@ export const kosGrid = {
   gap: 2,
   gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))',
 }
+
+export const UserAvatar = ({ name, src, size = 40, sx }) => (
+  <Avatar src={src || undefined} alt={name} sx={{ width: size, height: size, fontSize: size * 0.45, ...sx }}>{name?.[0]?.toUpperCase()}</Avatar>
+)

@@ -74,9 +74,12 @@ foreach ($catalog as $i => $item) {
         . ". Kamar bersih dan terawat dengan pencahayaan alami yang baik.\n\nCocok untuk " . $pick(['mahasiswa', 'karyawan', 'mahasiswa dan karyawan', 'pekerja kantoran'])
         . ' yang mencari hunian nyaman, aman, dan dekat akses transportasi umum. Area bersama dibersihkan secara rutin.';
     $createdAt = $daysAgo(mt_rand(3, 150));
-    q('INSERT INTO kos (owner_id, name, type, description, rules, address, city, district, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+    $regionCode = random_village($item['city'], $item['district']);
+    $region = region_path($regionCode) ?? ['province' => null, 'city' => $item['city'], 'district' => $item['district'], 'village' => null];
+    q('INSERT INTO kos (owner_id, name, type, description, rules, address, province, city, district, village, region_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
         $ownerId, $name, $item['type'], $description, implode("\n", $rules),
-        'Jl. ' . $pick($streets) . ' ' . $pick(['', 'II', 'III', 'Raya']) . ' No. ' . mt_rand(1, 120), $item['city'], $item['district'], $createdAt,
+        'Jl. ' . $pick($streets) . ' ' . $pick(['', 'II', 'III', 'Raya']) . ' No. ' . mt_rand(1, 120) . ', RT ' . sprintf('%02d', mt_rand(1, 12)) . '/RW ' . sprintf('%02d', mt_rand(1, 9)),
+        $region['province'], $region['city'], $region['district'], $region['village'], $regionCode, $createdAt,
     ]);
     $kosId = (int) db()->lastInsertId();
 

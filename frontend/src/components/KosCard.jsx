@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { Link as RouterLink } from 'react-router-dom'
 import { Box, Card, CardActionArea, CardContent, CardMedia, Chip, Icon, IconButton, Stack, Typography } from '@mui/material'
 import StarIcon from '@mui/icons-material/Star'
 import FavoriteIcon from '@mui/icons-material/Favorite'
@@ -18,8 +18,7 @@ export function Photo({ src, height = 180, alt = '' }) {
 }
 
 function FavoriteButton({ kos }) {
-  const { user } = useAuth()
-  const navigate = useNavigate()
+  const { user, openAuth } = useAuth()
   const toast = useToast()
   const [on, setOn] = useState(!!kos.is_favorite)
   if (user && user.role !== 'seeker') return null
@@ -27,7 +26,7 @@ function FavoriteButton({ kos }) {
   const toggle = async (e) => {
     e.preventDefault()
     e.stopPropagation()
-    if (!user) return navigate('/login', { state: { from: `/properties/${kos.id}` } })
+    if (!user) return openAuth('login')
     try {
       setOn((await post('favorites/toggle.php', { kos_id: kos.id })).is_favorite)
     } catch (err) {

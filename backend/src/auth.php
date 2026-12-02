@@ -23,6 +23,7 @@ function public_user(array $user): array
         'name' => $user['name'],
         'email' => $user['email'],
         'phone' => $user['phone'],
+        'avatar' => $user['avatar'],
         'bank_name' => $user['bank_name'],
         'bank_account_no' => $user['bank_account_no'],
         'bank_account_name' => $user['bank_account_name'],

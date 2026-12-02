@@ -67,7 +67,7 @@ export default function KosList() {
             </Card>
           ))}
         </Box>
-      ) : <Empty icon="apartment" text="Anda belum menambahkan kos" />}
+      ) : <Empty icon="apartment" text="Kamu belum menambahkan kos. Mulai dengan menekan Tambah Kos." />}
     </Container>
   )
 }

@@ -103,14 +103,14 @@ export default function Search() {
   )
 
   return (
-    <Box>
-      <Box component="aside" sx={{ display: { xs: 'none', md: 'block' }, position: 'fixed', top: NAVBAR, bottom: 0, left: 0, width: SIDEBAR, overflowY: 'auto', bgcolor: 'background.paper', borderRight: 1, borderColor: 'divider' }}>
+    <Box sx={{ display: 'flex', alignItems: 'flex-start' }}>
+      <Box component="aside" sx={{ display: { xs: 'none', md: 'block' }, position: 'sticky', top: NAVBAR, height: `calc(100vh - ${NAVBAR}px)`, width: SIDEBAR, flexShrink: 0, overflowY: 'auto', bgcolor: 'background.paper', borderRight: 1, borderColor: 'divider' }}>
         {panel}
       </Box>
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} sx={{ display: { md: 'none' } }} slotProps={{ paper: { sx: { width: SIDEBAR } } }}>
         {panel}
       </Drawer>
-      <Box component="main" sx={{ ml: { md: `${SIDEBAR}px` }, px: { xs: 2, sm: 3 }, py: 3 }}>
+      <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, sm: 3 }, py: 3 }}>
         <Stack direction="row" sx={{ mb: 2, alignItems: 'center', gap: 2, display: { md: 'none' } }}>
           <Button variant="outlined" startIcon={<Badge badgeContent={activeCount} color="primary"><TuneIcon /></Badge>} onClick={() => setMobileOpen(true)}>Filter</Button>
           <Typography color="text.secondary">{fresh ? `${result.total} kos ditemukan` : ''}</Typography>

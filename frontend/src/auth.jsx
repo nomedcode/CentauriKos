@@ -8,6 +8,9 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(undefined)
   const [config, setConfig] = useState({})
+  const [dialog, setDialog] = useState(null)
+  const openAuth = (mode = 'login', options = {}) => setDialog({ mode, ...options })
+  const closeAuth = () => setDialog(null)
 
   useEffect(() => {
     api('auth/me.php').then(setUser).catch(() => setUser(null))
@@ -29,7 +32,7 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, setUser, config, login, register, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, setUser, config, login, register, logout, dialog, setDialog, openAuth, closeAuth }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)
@@ -37,12 +40,12 @@ export const useAuth = () => useContext(AuthContext)
 export const homeFor = (user) => ({ owner: '/owner', admin: '/admin' })[user?.role] || '/'
 
 export function RequireRole({ roles, children }) {
-  const { user } = useAuth()
+  const { user, openAuth } = useAuth()
   const location = useLocation()
-  if (user === undefined) {
-    return <PageSkeleton />
-  }
-  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  useEffect(() => {
+    if (user === null) openAuth('login', { from: location.pathname, required: true })
+  }, [user, location.pathname])
+  if (!user) return <PageSkeleton />
   if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user)} replace />
   return children
 }

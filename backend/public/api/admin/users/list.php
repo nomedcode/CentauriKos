@@ -13,4 +13,4 @@ if (($term = query_str('q')) !== '') {
     $where[] = '(name LIKE ? OR email LIKE ?)';
     array_push($params, "%$term%", "%$term%");
 }
-ok(rows('SELECT id, role, name, email, phone, is_active, created_at FROM users WHERE ' . implode(' AND ', $where) . ' ORDER BY created_at DESC LIMIT 500', $params));
+ok(rows('SELECT id, role, name, email, phone, avatar, is_active, created_at FROM users WHERE ' . implode(' AND ', $where) . ' ORDER BY created_at DESC LIMIT 500', $params));

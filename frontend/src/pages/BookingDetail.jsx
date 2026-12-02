@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link as RouterLink, useParams } from 'react-router-dom'
 import { Alert, Box, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Link, Paper, Rating, Stack, Step, StepLabel, Stepper, TextField, Typography } from '@mui/material'
-import { formatDate, formatDateTime, post, rupiah, useApi } from '../api'
+import { formatDate, formatDateTime, percent, post, rupiah, useApi } from '../api'
 import { useAuth } from '../auth'
 import { useToast } from '../components/Toast'
 import { BookingStatus, ErrorBox } from '../components/Common'
@@ -148,7 +148,7 @@ export default function BookingDetail() {
                 </>
               ) : (
                 <>
-                  <Row label={`Biaya layanan (${b.fee_percent}%)`} value={rupiah(b.platform_fee)} />
+                  <Row label={`Biaya layanan (${percent(b.fee_percent)})`} value={rupiah(b.platform_fee)} />
                   <Divider />
                   <Row label={<b>Total</b>} value={<b>{rupiah(b.total)}</b>} />
                 </>

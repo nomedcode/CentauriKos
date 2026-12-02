@@ -22,3 +22,6 @@ if (!value("SELECT id FROM users WHERE role = 'admin' LIMIT 1")) {
 if (demo_mode() && !value('SELECT id FROM kos LIMIT 1')) {
     require __DIR__ . '/demo-data.php';
 }
+if (demo_mode()) {
+    require __DIR__ . '/demo-avatars.php';
+}

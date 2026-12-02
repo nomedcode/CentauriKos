@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
-import { Box, Button, ButtonBase, Container, Divider, Icon, IconButton, InputBase, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, Container, Icon, IconButton, InputBase, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import CheckIcon from '@mui/icons-material/Check'
 import { KOS_TYPES, shortRupiah, useApi } from '../api'
-import { useAuth } from '../auth'
 import KosCard from '../components/KosCard'
+import heroImage from '../assets/hero.jpg'
 import { Block, KosCardSkeleton, Text } from '../components/Skeletons'
 
 const BUDGETS = [['', 'Berapa saja'], ['1000000', 'Sampai Rp1 jt'], ['1500000', 'Sampai Rp1,5 jt'], ['2000000', 'Sampai Rp2 jt'], ['3000000', 'Sampai Rp3 jt']]
@@ -24,12 +23,6 @@ const CATEGORIES = [
   { icon: 'directions_car', label: 'Parkir Mobil', facility: 'Parkir Mobil' },
   { icon: 'local_laundry_service', label: 'Laundry', facility: 'Laundry' },
   { icon: 'star', label: 'Rating tinggi', params: { sort: 'rating' } },
-]
-
-const STEPS = [
-  { icon: 'travel_explore', title: 'Cari & bandingkan', text: 'Saring berdasarkan kota, harga, tipe, dan fasilitas. Lihat foto, ulasan, dan sisa kamar.' },
-  { icon: 'send', title: 'Ajukan sewa', text: 'Pilih tipe kamar, tanggal mulai, dan durasi. Pemilik kos meninjau pengajuanmu.' },
-  { icon: 'qr_code_2', title: 'Bayar pakai QRIS', text: 'Setelah disetujui, bayar lewat m-banking atau e-wallet apa pun. Status langsung terkonfirmasi.' },
 ]
 
 const toQuery = (params) => '/search?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))
@@ -50,7 +43,7 @@ function SearchBar({ cities }) {
   const selectProps = { variant: 'standard', slotProps: { input: { disableUnderline: true }, select: { displayEmpty: true } } }
 
   return (
-    <Paper component="form" onSubmit={(e) => { e.preventDefault(); navigate(toQuery(form)) }} variant="outlined" sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'center' }, boxShadow: '0 4px 16px rgba(0,0,0,0.06)', maxWidth: 960 }}>
+    <Paper component="form" onSubmit={(e) => { e.preventDefault(); navigate(toQuery(form)) }} elevation={0} sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'center' }, boxShadow: '0 4px 16px rgba(0,0,0,0.06)', maxWidth: 960, mx: 'auto', overflow: 'hidden' }}>
       <Segment label="Cari">
         <InputBase fullWidth placeholder="Nama kos, alamat, atau daerah" value={form.q} onChange={set('q')} sx={{ fontSize: 14 }} />
       </Segment>
@@ -71,9 +64,7 @@ function SearchBar({ cities }) {
           {BUDGETS.map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}
         </TextField>
       </Segment>
-      <Box sx={{ p: 1 }}>
-        <Button type="submit" variant="contained" size="large" startIcon={<SearchIcon />} fullWidth sx={{ px: 3, py: 1.5 }}>Cari</Button>
-      </Box>
+      <Button type="submit" variant="contained" size="large" startIcon={<SearchIcon />} sx={{ alignSelf: 'stretch', borderRadius: 0, px: 4, py: 1.5 }}>Cari</Button>
     </Paper>
   )
 }
@@ -86,14 +77,16 @@ function Categories({ facilities }) {
     navigate(toQuery(f ? { facilities: f.id } : {}))
   }
   return (
-    <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
-      {CATEGORIES.map((c) => (
-        <ButtonBase key={c.label} onClick={() => open(c)} sx={{ flexDirection: 'column', gap: 0.5, px: 2, py: 1, minWidth: 96, borderRadius: 1, color: 'text.secondary', borderBottom: 2, borderColor: 'transparent', '&:hover': { color: 'text.primary', borderColor: 'text.primary' } }}>
-          <Icon>{c.icon}</Icon>
-          <Typography variant="caption" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>{c.label}</Typography>
-        </ButtonBase>
-      ))}
-    </Stack>
+    <Box sx={{ overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
+      <Stack direction="row" spacing={1} sx={{ width: 'max-content', mx: 'auto' }}>
+        {CATEGORIES.map((c) => (
+          <ButtonBase key={c.label} onClick={() => open(c)} sx={{ flexDirection: 'column', gap: 0.5, px: 2, pt: 1, pb: 1.5, minWidth: 96, color: 'text.secondary', borderBottom: 2, borderColor: 'transparent', '&:hover': { color: 'text.primary', borderColor: 'text.primary' } }}>
+            <Icon>{c.icon}</Icon>
+            <Typography variant="caption" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>{c.label}</Typography>
+          </ButtonBase>
+        ))}
+      </Stack>
+    </Box>
   )
 }
 
@@ -181,72 +174,25 @@ function Cities({ cities }) {
   )
 }
 
-function HowItWorks() {
-  return (
-    <Box component="section" sx={{ mt: 8 }}>
-      <SectionHeader title="Sewa kos tanpa ribet" subtitle="Dari cari sampai bayar, semua dalam satu tempat" />
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
-        {STEPS.map((s, i) => (
-          <Paper key={s.title} variant="outlined" sx={{ p: 3 }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-              <Box sx={{ width: 44, height: 44, borderRadius: 1, bgcolor: 'grey.100', display: 'grid', placeItems: 'center' }}><Icon>{s.icon}</Icon></Box>
-              <Typography variant="h4" sx={{ fontWeight: 700, color: 'grey.300' }}>{String(i + 1).padStart(2, '0')}</Typography>
-            </Stack>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>{s.title}</Typography>
-            <Typography color="text.secondary">{s.text}</Typography>
-          </Paper>
-        ))}
-      </Box>
-    </Box>
-  )
-}
-
-function OwnerCta() {
-  const { user } = useAuth()
-  if (user && user.role !== 'owner') return null
-  const to = user ? '/owner/properties/new' : '/register?role=owner'
-  return (
-    <Box component="section" sx={{ mt: 8, bgcolor: 'primary.main', color: 'primary.contrastText', borderRadius: 1, p: { xs: 3, md: 5 }, display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1.2fr 1fr' }, alignItems: 'center' }}>
-      <Box>
-        <Typography variant="overline" sx={{ opacity: 0.7, letterSpacing: '0.1em' }}>Untuk pemilik kos</Typography>
-        <Typography variant="h4" sx={{ fontWeight: 700, letterSpacing: '-0.02em', mb: 1 }}>Punya kos? Isi kamar kosongmu lebih cepat.</Typography>
-        <Typography sx={{ opacity: 0.8, mb: 3 }}>Pasang iklan kos, terima pengajuan, dan terima pembayaran QRIS tanpa repot menagih.</Typography>
-        <Button component={RouterLink} to={to} variant="contained" size="large" sx={{ bgcolor: '#fff', color: 'primary.main', '&:hover': { bgcolor: 'grey.200' } }}>
-          {user ? 'Tambah kos' : 'Daftarkan kos'}
-        </Button>
-      </Box>
-      <Stack spacing={1.5}>
-        {['Gratis memasang kos, biaya layanan ditanggung penyewa', 'Kelola pengajuan sewa dan ketersediaan kamar', 'Pembayaran tercatat otomatis, tarik saldo ke rekening bank'].map((t) => (
-          <Stack key={t} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-            <Box sx={{ width: 28, height: 28, borderRadius: 1, bgcolor: 'rgba(255,255,255,0.12)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><CheckIcon fontSize="small" /></Box>
-            <Typography>{t}</Typography>
-          </Stack>
-        ))}
-      </Stack>
-    </Box>
-  )
-}
-
 export default function Home() {
   const { data: cities } = useApi('properties/cities.php')
   const { data: facilities } = useApi('facilities.php')
-  const total = (cities || []).reduce((sum, c) => sum + c.count, 0)
 
   return (
     <Box sx={{ bgcolor: 'background.paper' }}>
+      <Box sx={{ backgroundImage: `url(${heroImage})`, backgroundSize: 'cover', backgroundPosition: 'center 40%' }}>
+        <Box sx={{ bgcolor: 'rgba(0, 0, 0, 0.45)' }}>
+          <Container maxWidth="xl" sx={{ pt: { xs: 26, md: 44 }, pb: { xs: 8, md: 12 } }}>
+            <Typography component="h1" sx={{ color: '#fff', fontSize: { xs: 34, md: 56 }, fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em', maxWidth: 760, mx: 'auto', mb: 5, textAlign: 'center' }}>
+              Temukan kos yang terasa seperti rumah.
+            </Typography>
+            <SearchBar cities={cities} />
+          </Container>
+        </Box>
+      </Box>
       <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Container maxWidth="xl" sx={{ pt: { xs: 5, md: 9 }, pb: 3 }}>
-          <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: '0.1em' }}>Sewa kos bulanan · bayar pakai QRIS</Typography>
-          <Typography component="h1" sx={{ fontSize: { xs: 34, md: 56 }, fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em', maxWidth: 760, mb: 2 }}>
-            Temukan kos yang terasa seperti rumah.
-          </Typography>
-          <Typography color="text.secondary" sx={{ fontSize: { md: 18 }, maxWidth: 560, mb: 4 }}>
-            {total ? `${total} kos di ${cities.length} kota siap kamu bandingkan. ` : ''}Lihat foto, fasilitas, dan ulasan, lalu ajukan sewa dalam hitungan menit.
-          </Typography>
-          <SearchBar cities={cities} />
-          <Box sx={{ mt: 5 }}>
-            <Categories facilities={facilities} />
-          </Box>
+        <Container maxWidth="xl" sx={{ pt: 2 }}>
+          <Categories facilities={facilities} />
         </Container>
       </Box>
 
@@ -255,22 +201,8 @@ export default function Home() {
         <Cities cities={cities} />
         <KosRow title="Paling disukai penyewa" subtitle="Rating tertinggi dari ulasan penyewa" params={{ sort: 'rating' }} onlyRated />
         <KosRow title="Ramah di kantong" subtitle="Mulai dari harga termurah" params={{ sort: 'termurah' }} />
-        <HowItWorks />
-        <OwnerCta />
       </Container>
 
-      <Divider />
-      <Container maxWidth="xl" sx={{ py: 3 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: 'space-between', color: 'text.secondary' }}>
-          <Typography variant="body2">© {new Date().getFullYear()} Centauri Kos</Typography>
-          <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 2, rowGap: 0.5 }}>
-            <Typography variant="body2" component={RouterLink} to="/search" sx={{ color: 'inherit', textDecoration: 'none' }}>Cari kos</Typography>
-            <Typography variant="body2" component={RouterLink} to="/register?role=owner" sx={{ color: 'inherit', textDecoration: 'none' }}>Daftarkan kos</Typography>
-            <Typography variant="body2" component={RouterLink} to="/terms" sx={{ color: 'inherit', textDecoration: 'none' }}>Syarat & Ketentuan</Typography>
-            <Typography variant="body2" component={RouterLink} to="/privacy" sx={{ color: 'inherit', textDecoration: 'none' }}>Kebijakan Privasi</Typography>
-          </Stack>
-        </Stack>
-      </Container>
     </Box>
   )
 }

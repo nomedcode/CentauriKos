@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, Chip, Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
 import { formatDate, post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { ErrorBox, PageTitle } from '../../components/Common'
+import { ErrorBox, PageTitle, UserAvatar } from '../../components/Common'
 import { SkeletonRows } from '../../components/Skeletons'
 
 const ROLES = { seeker: 'Pencari', owner: 'Pemilik', admin: 'Admin' }
@@ -51,7 +51,7 @@ export default function Users() {
               {!data && <SkeletonRows columns={7} />}
               {(data || []).map((u) => (
                 <TableRow key={u.id}>
-                  <TableCell>{u.name}</TableCell>
+                  <TableCell><Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}><UserAvatar name={u.name} src={u.avatar} size={28} /><span>{u.name}</span></Stack></TableCell>
                   <TableCell>{u.email}</TableCell>
                   <TableCell>{u.phone}</TableCell>
                   <TableCell>{ROLES[u.role]}</TableCell>

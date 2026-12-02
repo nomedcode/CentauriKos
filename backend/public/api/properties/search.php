@@ -8,8 +8,8 @@ $params = [];
 $havingParams = [];
 
 if (($term = query_str('q')) !== '') {
-    $where[] = '(k.name LIKE ? OR k.address LIKE ? OR k.district LIKE ? OR k.city LIKE ?)';
-    array_push($params, "%$term%", "%$term%", "%$term%", "%$term%");
+    $where[] = '(k.name LIKE ? OR k.address LIKE ? OR k.village LIKE ? OR k.district LIKE ? OR k.city LIKE ?)';
+    array_push($params, "%$term%", "%$term%", "%$term%", "%$term%", "%$term%");
 }
 if (($city = query_str('city')) !== '') {
     $where[] = 'k.city = ?';

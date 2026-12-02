@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Avatar, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Icon, IconButton, MenuItem, Paper, Rating, Skeleton, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Icon, IconButton, MenuItem, Paper, Rating, Skeleton, Stack, TextField, Typography } from '@mui/material'
 import FavoriteIcon from '@mui/icons-material/Favorite'
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import StarIcon from '@mui/icons-material/Star'
-import { api, formatDate, KOS_TYPES, post, rupiah, useApi } from '../api'
+import { api, formatDate, KOS_TYPES, percent, post, rupiah, useApi } from '../api'
 import { useAuth } from '../auth'
 import { useToast } from '../components/Toast'
-import { ErrorBox } from '../components/Common'
+import { ErrorBox, UserAvatar } from '../components/Common'
 import { Block, Text } from '../components/Skeletons'
 import { Photo } from '../components/KosCard'
 
@@ -53,7 +53,7 @@ function BookingDialog({ room, onClose }) {
             <Paper variant="outlined" sx={{ p: 2 }}>
               <Stack spacing={0.75}>
                 <Row label={`${rupiah(quote.price_monthly)} × ${quote.months} bulan`} value={rupiah(quote.subtotal)} />
-                <Row label={`Biaya layanan (${quote.fee_percent}%)`} value={rupiah(quote.platform_fee)} />
+                <Row label={`Biaya layanan (${percent(quote.fee_percent)})`} value={rupiah(quote.platform_fee)} />
                 <Divider />
                 <Row label={<b>Total</b>} value={<b>{rupiah(quote.total)}</b>} />
                 <Typography variant="caption" color="text.secondary">Sampai {formatDate(quote.end_date)}. Pembayaran dilakukan setelah pemilik menyetujui pengajuan.</Typography>
@@ -132,8 +132,7 @@ function KosDetailSkeleton() {
 
 export default function KosDetail() {
   const { id } = useParams()
-  const { user } = useAuth()
-  const navigate = useNavigate()
+  const { user, openAuth } = useAuth()
   const toast = useToast()
   const { data: kos, setData, loading, error } = useApi('properties/detail.php', { id })
   const [photo, setPhoto] = useState(0)
@@ -143,7 +142,7 @@ export default function KosDetail() {
   if (error) return <Container sx={{ py: 4 }}><ErrorBox message={error} /></Container>
 
   const toggleFavorite = async () => {
-    if (!user) return navigate('/login', { state: { from: `/properties/${id}` } })
+    if (!user) return openAuth('login')
     try {
       const res = await post('favorites/toggle.php', { kos_id: kos.id })
       setData({ ...kos, is_favorite: res.is_favorite })
@@ -154,7 +153,7 @@ export default function KosDetail() {
   }
 
   const book = (room) => {
-    if (!user) return navigate('/login', { state: { from: `/properties/${id}` } })
+    if (!user) return openAuth('login')
     setBookRoom(room)
   }
 
@@ -187,7 +186,7 @@ export default function KosDetail() {
             </Stack>
             <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary', mt: 0.5 }}>
               <PlaceOutlinedIcon fontSize="small" />
-              <Typography>{[kos.address, kos.district, kos.city].filter(Boolean).join(', ')}</Typography>
+              <Typography>{[kos.address, kos.village, kos.district, kos.city, kos.province].filter(Boolean).join(', ')}{kos.postal_code ? ` ${kos.postal_code}` : ''}</Typography>
             </Stack>
           </Box>
 
@@ -222,7 +221,7 @@ export default function KosDetail() {
                 {kos.reviews.map((r) => (
                   <Box key={r.id}>
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Avatar sx={{ width: 32, height: 32, fontSize: 14 }}>{r.seeker_name[0]}</Avatar>
+                      <UserAvatar name={r.seeker_name} src={r.seeker_avatar} size={32} />
                       <Box>
                         <Typography variant="body2" sx={{ fontWeight: 500 }}>{r.seeker_name}</Typography>
                         <Typography variant="caption" color="text.secondary">{r.room_name} · {formatDate(r.created_at)}</Typography>
@@ -261,7 +260,7 @@ export default function KosDetail() {
             </Stack>
           </Paper>
           <Paper variant="outlined" sx={{ p: 2.5, display: 'flex', gap: 1.5, alignItems: 'center' }}>
-            <Avatar>{kos.owner_name[0]}</Avatar>
+            <UserAvatar name={kos.owner_name} src={kos.owner_avatar} size={48} />
             <Box>
               <Typography sx={{ fontWeight: 500 }}>{kos.owner_name}</Typography>
               <Typography variant="body2" color="text.secondary">Pemilik sejak {formatDate(kos.owner_since)}</Typography>

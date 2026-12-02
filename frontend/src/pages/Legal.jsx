@@ -2,7 +2,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { Box, Container, Divider, Link, Stack, Typography } from '@mui/material'
 
 const APP = 'Centauri Kos'
-const CONTACT = 'support@centauri-kos.example'
+export const CONTACT = 'support@centauri-kos.example'
 const UPDATED = '2 Desember 2026'
 
 const TERMS = [
@@ -57,6 +57,7 @@ const PRIVACY = [
     'Data pemilik kos: informasi dan foto kos, tipe kamar dan harga, serta data rekening bank (nama bank, nomor rekening, nama pemilik rekening) untuk penarikan saldo.',
     'Data transaksi: pengajuan sewa, tanggal dan durasi sewa, catatan untuk pemilik, nominal pembayaran, status pembayaran, serta nama pembayar dan nama bank atau e-wallet yang dikirimkan oleh penyedia pembayaran.',
     'Konten yang kamu buat: ulasan, rating, dan daftar kos favorit.',
+    'Email yang kamu daftarkan untuk menerima kabar terbaru. Kamu bisa berhenti berlangganan kapan saja dengan menghubungi kami.',
     'Data teknis: cookie sesi untuk menjaga kamu tetap masuk, serta log server standar seperti alamat IP dan waktu akses.',
   ]],
   ['Cara kami menggunakan data', [
@@ -94,7 +95,6 @@ function LegalPage({ title, intro, sections, other }) {
   return (
     <Box sx={{ bgcolor: 'background.paper', minHeight: '100%' }}>
       <Container maxWidth="md" sx={{ py: { xs: 4, md: 7 } }}>
-        <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: '0.1em' }}>{APP}</Typography>
         <Typography component="h1" sx={{ fontSize: { xs: 30, md: 40 }, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{title}</Typography>
         <Typography color="text.secondary" sx={{ mt: 1 }}>Terakhir diperbarui {UPDATED}</Typography>
         <Typography sx={{ mt: 3 }}>{intro}</Typography>

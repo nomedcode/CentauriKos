@@ -1,7 +1,7 @@
 <?php
 
 const SETTING_DEFAULTS = [
-    'platform_fee_percent' => '5',
+    'platform_fee_percent' => '2.5',
     'payment_window_hours' => '24',
     'min_withdrawal' => '50000',
 ];

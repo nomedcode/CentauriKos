@@ -6,6 +6,7 @@ CREATE TABLE users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(190) NOT NULL UNIQUE,
   phone VARCHAR(30) NULL,
+  avatar VARCHAR(255) NULL,
   password_hash VARCHAR(255) NOT NULL,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   bank_name VARCHAR(80) NULL,
@@ -22,8 +23,12 @@ CREATE TABLE kos (
   description TEXT NULL,
   rules TEXT NULL,
   address VARCHAR(255) NOT NULL,
+  province VARCHAR(100) NULL,
   city VARCHAR(100) NOT NULL,
   district VARCHAR(100) NULL,
+  village VARCHAR(100) NULL,
+  postal_code VARCHAR(10) NULL,
+  region_code VARCHAR(13) NULL,
   status ENUM('active','inactive','suspended') NOT NULL DEFAULT 'active',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -152,13 +157,19 @@ CREATE TABLE withdrawals (
   CONSTRAINT fk_withdrawal_owner FOREIGN KEY (owner_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE newsletter_subscribers (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE settings (
   `key` VARCHAR(60) PRIMARY KEY,
   value VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO settings (`key`, value) VALUES
-  ('platform_fee_percent', '5'),
+  ('platform_fee_percent', '2.5'),
   ('payment_window_hours', '24'),
   ('min_withdrawal', '50000');
 
