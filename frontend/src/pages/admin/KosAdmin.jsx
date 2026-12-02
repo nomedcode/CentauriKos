@@ -3,7 +3,8 @@ import { Link as RouterLink } from 'react-router-dom'
 import { Button, Chip, Container, Link, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
 import { formatDate, KOS_TYPES, post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { ErrorBox, Loading, PageTitle } from '../../components/Common'
+import { ErrorBox, PageTitle } from '../../components/Common'
+import { SkeletonRows } from '../../components/Skeletons'
 
 const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default'], suspended: ['Ditangguhkan', 'error'] }
 
@@ -27,7 +28,7 @@ export default function KosAdmin() {
       <PageTitle title="Kos" />
       <TextField label="Cari nama kos, kota, atau pemilik" onKeyDown={(e) => e.key === 'Enter' && setQ(e.target.value)} sx={{ maxWidth: 360, mb: 2 }} />
       <ErrorBox message={error} />
-      {loading && !data ? <Loading /> : (
+      {(
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
@@ -43,6 +44,7 @@ export default function KosAdmin() {
               </TableRow>
             </TableHead>
             <TableBody>
+              {!data && <SkeletonRows columns={8} />}
               {(data || []).map((k) => (
                 <TableRow key={k.id}>
                   <TableCell><Link component={RouterLink} to={`/properties/${k.id}`}>{k.name}</Link></TableCell>

@@ -3,7 +3,8 @@ import { Box, Button, Container, Paper, Stack, Table, TableBody, TableCell, Tabl
 import { formatDateTime, post, rupiah, useApi } from '../../api'
 import { useAuth } from '../../auth'
 import { useToast } from '../../components/Toast'
-import { ErrorBox, gridCols, Loading, PageTitle, StatCard, WithdrawalStatus } from '../../components/Common'
+import { ErrorBox, gridCols, PageTitle, StatCard, WithdrawalStatus } from '../../components/Common'
+import { Block, SkeletonRows, StatGridSkeleton, Text } from '../../components/Skeletons'
 
 export default function Balance() {
   const { user, setUser } = useAuth()
@@ -34,12 +35,28 @@ export default function Balance() {
     }
   }
 
-  if (loading && !data) return <Loading />
-
   return (
     <Container sx={{ py: 4 }}>
       <PageTitle title="Saldo & Penarikan" subtitle="Pembayaran penyewa masuk ke saldo Anda dan dapat ditarik ke rekening bank." />
       <ErrorBox message={error} />
+      {loading && !data && (
+        <Stack spacing={3}>
+          <StatGridSkeleton count={4} cols={[1, 2, 4]} />
+          <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+            {[3, 1].map((fields, i) => (
+              <Paper key={i} variant="outlined" sx={{ p: 3 }}>
+                <Stack spacing={2}>
+                  <Text variant="h6" width={140} />
+                  {Array.from({ length: fields }, (_, f) => <Block key={f} height={40} />)}
+                  {i === 1 && <><Text variant="body2" width="90%" /><Text variant="body2" width="60%" /></>}
+                  <Block width={150} height={36} />
+                </Stack>
+              </Paper>
+            ))}
+          </Box>
+          <TableContainer component={Paper} variant="outlined"><Table size="small"><TableBody><SkeletonRows columns={5} rows={3} /></TableBody></Table></TableContainer>
+        </Stack>
+      )}
       {data && (
         <Stack spacing={3}>
           <Box sx={gridCols(1, 2, 4)}>

@@ -1,9 +1,5 @@
-import { Alert, Box, Chip, CircularProgress, Icon, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Box, Chip, Icon, Paper, Stack, Typography } from '@mui/material'
 import { BOOKING_STATUS, WITHDRAWAL_STATUS } from '../api'
-
-export function Loading() {
-  return <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
-}
 
 export function ErrorBox({ message }) {
   return message ? <Alert severity="error" sx={{ my: 2 }}>{message}</Alert> : null

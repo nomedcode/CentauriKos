@@ -1,8 +1,9 @@
 import { Link as RouterLink } from 'react-router-dom'
-import { Box, Button, Card, CardActions, CardContent, Chip, Container, Stack, Typography } from '@mui/material'
+import { Box, Button, Card, CardActions, CardContent, Chip, Container, Skeleton, Stack, Typography } from '@mui/material'
 import { KOS_TYPES, post, rupiah, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { Empty, ErrorBox, gridCols, Loading, PageTitle } from '../../components/Common'
+import { Empty, ErrorBox, gridCols, PageTitle } from '../../components/Common'
+import { Block, Text } from '../../components/Skeletons'
 import { Photo } from '../../components/KosCard'
 
 const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default'], suspended: ['Ditangguhkan', 'error'] }
@@ -26,7 +27,23 @@ export default function KosList() {
     <Container sx={{ py: 4 }}>
       <PageTitle title="Kos Saya" action={<Button variant="contained" component={RouterLink} to="/owner/properties/new">Tambah Kos</Button>} />
       <ErrorBox message={error} />
-      {loading ? <Loading /> : data?.length ? (
+      {loading ? (
+        <Box sx={gridCols(1, 2, 3)}>
+          {[0, 1, 2].map((i) => (
+            <Card key={i} sx={{ display: 'flex', flexDirection: 'column' }}>
+              <Skeleton variant="rectangular" height={160} />
+              <CardContent sx={{ flex: 1 }}>
+                <Stack direction="row" spacing={1} sx={{ mb: 1 }}><Block width={60} height={24} /><Block width={60} height={24} /></Stack>
+                <Text width="60%" />
+                <Text variant="body2" width="35%" />
+                <Text variant="body2" width="55%" sx={{ mt: 1 }} />
+                <Text variant="body2" width="50%" />
+              </CardContent>
+              <CardActions><Block width={180} height={30} /></CardActions>
+            </Card>
+          ))}
+        </Box>
+      ) : data?.length ? (
         <Box sx={gridCols(1, 2, 3)}>
           {data.map((k) => (
             <Card key={k.id} sx={{ display: 'flex', flexDirection: 'column' }}>

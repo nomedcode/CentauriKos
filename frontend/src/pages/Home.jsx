@@ -8,7 +8,7 @@ import CheckIcon from '@mui/icons-material/Check'
 import { KOS_TYPES, shortRupiah, useApi } from '../api'
 import { useAuth } from '../auth'
 import KosCard from '../components/KosCard'
-import { Loading } from '../components/Common'
+import { Block, KosCardSkeleton, Text } from '../components/Skeletons'
 
 const BUDGETS = [['', 'Berapa saja'], ['1000000', 'Sampai Rp1 jt'], ['1500000', 'Sampai Rp1,5 jt'], ['2000000', 'Sampai Rp2 jt'], ['3000000', 'Sampai Rp3 jt']]
 
@@ -109,6 +109,18 @@ function SectionHeader({ title, subtitle, action }) {
   )
 }
 
+const ROW_SX = {
+  display: 'grid',
+  gridAutoFlow: 'column',
+  gridAutoColumns: { xs: '78%', sm: 'calc((100% - 18px) / 2)', md: 'calc((100% - 36px) / 3)', lg: 'calc((100% - 54px) / 4)', xl: 'calc((100% - 72px) / 5)' },
+  gap: 3,
+  overflowX: 'auto',
+  scrollSnapType: 'x mandatory',
+  scrollbarWidth: 'none',
+  '&::-webkit-scrollbar': { display: 'none' },
+  '& > *': { scrollSnapAlign: 'start' },
+}
+
 function KosRow({ title, subtitle, params, onlyRated }) {
   const { data, loading } = useApi('properties/search.php', { ...params, limit: 12 })
   const ref = useRef(null)
@@ -125,18 +137,10 @@ function KosRow({ title, subtitle, params, onlyRated }) {
           <IconButton size="small" onClick={() => scroll(1)} sx={{ border: 1, borderColor: 'divider', display: { xs: 'none', sm: 'inline-flex' } }}><ChevronRightIcon fontSize="small" /></IconButton>
         </Stack>
       )} />
-      {loading ? <Loading /> : (
-        <Box ref={ref} sx={{
-          display: 'grid',
-          gridAutoFlow: 'column',
-          gridAutoColumns: { xs: '78%', sm: 'calc((100% - 18px) / 2)', md: 'calc((100% - 36px) / 3)', lg: 'calc((100% - 54px) / 4)', xl: 'calc((100% - 72px) / 5)' },
-          gap: 3,
-          overflowX: 'auto',
-          scrollSnapType: 'x mandatory',
-          scrollbarWidth: 'none',
-          '&::-webkit-scrollbar': { display: 'none' },
-          '& > *': { scrollSnapAlign: 'start' },
-        }}>
+      {loading ? (
+        <Box sx={ROW_SX}>{Array.from({ length: 5 }, (_, i) => <KosCardSkeleton key={i} />)}</Box>
+      ) : (
+        <Box ref={ref} sx={ROW_SX}>
           {items.map((k) => <KosCard key={k.id} kos={k} />)}
         </Box>
       )}
@@ -144,13 +148,24 @@ function KosRow({ title, subtitle, params, onlyRated }) {
   )
 }
 
+const CITY_GRID = { display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))' }
+
 function Cities({ cities }) {
-  if (!cities?.length) return null
+  if (cities && !cities.length) return null
   return (
     <Box component="section" sx={{ mt: 7 }}>
       <SectionHeader title="Jelajahi kota" subtitle="Kos di kota-kota pilihan" />
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))' }}>
-        {cities.slice(0, 8).map((c) => (
+      <Box sx={CITY_GRID}>
+        {!cities && Array.from({ length: 4 }, (_, i) => (
+          <Stack key={i} direction="row" spacing={2} sx={{ p: 1, alignItems: 'center' }}>
+            <Block width={64} height={64} sx={{ flexShrink: 0 }} />
+            <Box sx={{ flex: 1 }}>
+              <Text width="60%" />
+              <Text variant="body2" width="80%" />
+            </Box>
+          </Stack>
+        ))}
+        {(cities || []).slice(0, 8).map((c) => (
           <ButtonBase key={c.city} component={RouterLink} to={toQuery({ city: c.city })} sx={{ justifyContent: 'flex-start', gap: 2, p: 1, borderRadius: 1, textAlign: 'left', '&:hover': { bgcolor: 'grey.100' } }}>
             <Box sx={{ width: 64, height: 64, borderRadius: 1, overflow: 'hidden', bgcolor: 'grey.200', flexShrink: 0, display: 'grid', placeItems: 'center', color: 'grey.600' }}>
               {c.cover ? <Box component="img" src={c.cover} alt={c.city} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon>location_city</Icon>}

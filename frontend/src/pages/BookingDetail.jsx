@@ -4,7 +4,8 @@ import { Alert, Box, Button, Container, Dialog, DialogActions, DialogContent, Di
 import { formatDate, formatDateTime, post, rupiah, useApi } from '../api'
 import { useAuth } from '../auth'
 import { useToast } from '../components/Toast'
-import { BookingStatus, ErrorBox, Loading } from '../components/Common'
+import { BookingStatus, ErrorBox } from '../components/Common'
+import { Block, Text } from '../components/Skeletons'
 import PaymentDialog from '../components/PaymentDialog'
 import { Row } from './KosDetail'
 
@@ -34,6 +35,27 @@ function ReviewForm({ booking, onDone }) {
   )
 }
 
+function BookingDetailSkeleton() {
+  const card = (
+    <Paper variant="outlined" sx={{ p: 3 }}>
+      <Text variant="h6" width={140} sx={{ mb: 2 }} />
+      <Stack spacing={1}>{Array.from({ length: 5 }, (_, i) => <Text key={i} variant="body2" width="100%" />)}</Stack>
+    </Paper>
+  )
+  return (
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      <Stack spacing={3}>
+        <Box>
+          <Text variant="caption" width={220} />
+          <Text variant="h5" width="50%" />
+        </Box>
+        <Block height={84} />
+        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>{card}{card}</Box>
+      </Stack>
+    </Container>
+  )
+}
+
 export default function BookingDetail() {
   const { id } = useParams()
   const { user, config } = useAuth()
@@ -43,7 +65,7 @@ export default function BookingDetail() {
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
 
-  if (loading && !b) return <Loading />
+  if (loading && !b) return <BookingDetailSkeleton />
   if (error) return <Container sx={{ py: 4 }}><ErrorBox message={error} /></Container>
 
   const action = async (path, body = {}, message) => {

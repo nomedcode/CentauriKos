@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Button, Chip, Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
 import { formatDate, post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { ErrorBox, Loading, PageTitle } from '../../components/Common'
+import { ErrorBox, PageTitle } from '../../components/Common'
+import { SkeletonRows } from '../../components/Skeletons'
 
 const ROLES = { seeker: 'Pencari', owner: 'Pemilik', admin: 'Admin' }
 
@@ -32,7 +33,7 @@ export default function Users() {
         </TextField>
       </Stack>
       <ErrorBox message={error} />
-      {loading && !data ? <Loading /> : (
+      {(
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
@@ -47,6 +48,7 @@ export default function Users() {
               </TableRow>
             </TableHead>
             <TableBody>
+              {!data && <SkeletonRows columns={7} />}
               {(data || []).map((u) => (
                 <TableRow key={u.id}>
                   <TableCell>{u.name}</TableCell>

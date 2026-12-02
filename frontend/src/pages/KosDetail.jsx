@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Avatar, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Icon, IconButton, MenuItem, Paper, Rating, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Avatar, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Icon, IconButton, MenuItem, Paper, Rating, Skeleton, Stack, TextField, Typography } from '@mui/material'
 import FavoriteIcon from '@mui/icons-material/Favorite'
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
@@ -8,7 +8,8 @@ import StarIcon from '@mui/icons-material/Star'
 import { api, formatDate, KOS_TYPES, post, rupiah, useApi } from '../api'
 import { useAuth } from '../auth'
 import { useToast } from '../components/Toast'
-import { ErrorBox, Loading } from '../components/Common'
+import { ErrorBox } from '../components/Common'
+import { Block, Text } from '../components/Skeletons'
 import { Photo } from '../components/KosCard'
 
 const today = () => new Date().toLocaleDateString('en-CA')
@@ -76,6 +77,59 @@ export const Row = ({ label, value }) => (
   </Stack>
 )
 
+function KosDetailSkeleton() {
+  return (
+    <Container sx={{ py: 4 }}>
+      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 360px' }, alignItems: 'start' }}>
+        <Stack spacing={3} sx={{ minWidth: 0 }}>
+          <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+            <Skeleton variant="rectangular" height={380} />
+            <Stack direction="row" spacing={1} sx={{ p: 1, overflow: 'hidden' }}>
+              {Array.from({ length: 6 }, (_, i) => <Block key={i} width={96} height={64} sx={{ flexShrink: 0 }} />)}
+            </Stack>
+          </Paper>
+          <Box>
+            <Stack direction="row" spacing={1} sx={{ mb: 1 }}><Block width={80} height={24} /><Text variant="body2" width={100} /></Stack>
+            <Text variant="h4" width="55%" />
+            <Text width="70%" sx={{ mt: 0.5 }} />
+          </Box>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Text variant="h6" width={100} sx={{ mb: 2 }} />
+            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' } }}>
+              {Array.from({ length: 9 }, (_, i) => <Text key={i} variant="body2" width="70%" />)}
+            </Box>
+          </Paper>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Text variant="h6" width={110} sx={{ mb: 1 }} />
+            <Text width="100%" /><Text width="95%" /><Text width="60%" />
+          </Paper>
+        </Stack>
+        <Stack spacing={2}>
+          <Paper variant="outlined" sx={{ p: 2.5 }}>
+            <Text variant="h6" width={140} sx={{ mb: 2 }} />
+            <Stack spacing={2} divider={<Divider />}>
+              {[0, 1].map((i) => (
+                <Box key={i}>
+                  <Text width="40%" />
+                  <Text variant="body2" width="30%" />
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
+                    <Text width="45%" />
+                    <Block width={104} height={30} />
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+          <Paper variant="outlined" sx={{ p: 2.5, display: 'flex', gap: 1.5, alignItems: 'center' }}>
+            <Skeleton variant="circular" width={40} height={40} />
+            <Box sx={{ flex: 1 }}><Text width="50%" /><Text variant="body2" width="70%" /></Box>
+          </Paper>
+        </Stack>
+      </Box>
+    </Container>
+  )
+}
+
 export default function KosDetail() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -85,7 +139,7 @@ export default function KosDetail() {
   const [photo, setPhoto] = useState(0)
   const [bookRoom, setBookRoom] = useState(null)
 
-  if (loading) return <Loading />
+  if (loading) return <KosDetailSkeleton />
   if (error) return <Container sx={{ py: 4 }}><ErrorBox message={error} /></Container>
 
   const toggleFavorite = async () => {

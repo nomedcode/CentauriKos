@@ -1,7 +1,8 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
 import { BOOKING_STATUS, formatDate, formatDateTime, rupiah, useApi } from '../api'
-import { BookingStatus, Empty, ErrorBox, Loading, PageTitle } from '../components/Common'
+import { BookingStatus, Empty, ErrorBox, PageTitle } from '../components/Common'
+import { SkeletonRows } from '../components/Skeletons'
 
 export default function BookingTable({ title, admin }) {
   const navigate = useNavigate()
@@ -21,7 +22,7 @@ export default function BookingTable({ title, admin }) {
         </TextField>
       </Stack>
       <ErrorBox message={error} />
-      {loading ? <Loading /> : data?.length ? (
+      {loading || data?.length ? (
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
@@ -37,7 +38,7 @@ export default function BookingTable({ title, admin }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {data.map((b) => (
+              {loading ? <SkeletonRows columns={admin ? 8 : 7} /> : data.map((b) => (
                 <TableRow key={b.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/bookings/${b.id}`)}>
                   <TableCell>{b.code}</TableCell>
                   <TableCell>{b.kos_name}<br /><small>{b.room_name}</small></TableCell>

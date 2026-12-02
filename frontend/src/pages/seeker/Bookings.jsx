@@ -1,7 +1,8 @@
 import { Link as RouterLink } from 'react-router-dom'
-import { Box, Card, CardActionArea, Container, Stack, Typography } from '@mui/material'
+import { Box, Card, CardActionArea, Container, Skeleton, Stack, Typography } from '@mui/material'
 import { formatDate, rupiah, useApi } from '../../api'
-import { BookingStatus, Empty, ErrorBox, Loading, PageTitle } from '../../components/Common'
+import { BookingStatus, Empty, ErrorBox, PageTitle } from '../../components/Common'
+import { Text } from '../../components/Skeletons'
 import { Photo } from '../../components/KosCard'
 
 export default function Bookings() {
@@ -10,7 +11,21 @@ export default function Bookings() {
     <Container maxWidth="md" sx={{ py: 4 }}>
       <PageTitle title="Booking Saya" />
       <ErrorBox message={error} />
-      {loading ? <Loading /> : data?.length ? (
+      {loading ? (
+        <Stack spacing={2}>
+          {[0, 1, 2].map((i) => (
+            <Card key={i} sx={{ display: 'flex' }}>
+              <Skeleton variant="rectangular" sx={{ width: { xs: 100, sm: 160 }, height: 'auto', flexShrink: 0 }} />
+              <Box sx={{ p: 2, flex: 1 }}>
+                <Text variant="caption" width={120} />
+                <Text width="60%" />
+                <Text variant="body2" width="75%" />
+                <Text width={120} sx={{ mt: 1 }} />
+              </Box>
+            </Card>
+          ))}
+        </Stack>
+      ) : data?.length ? (
         <Stack spacing={2}>
           {data.map((b) => (
             <Card key={b.id}>

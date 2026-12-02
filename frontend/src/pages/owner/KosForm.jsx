@@ -8,7 +8,8 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined'
 import { api, KOS_TYPES, post, rupiah, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { Loading, PageTitle } from '../../components/Common'
+import { PageTitle } from '../../components/Common'
+import { Block, Text } from '../../components/Skeletons'
 
 const EMPTY_KOS = { name: '', type: 'campur', description: '', rules: '', address: '', city: '', district: '', status: 'active', facilities: [] }
 const EMPTY_ROOM = { name: '', size: '', description: '', price_monthly: '', total_units: 1 }
@@ -115,7 +116,31 @@ export default function KosForm() {
     load()
   }
 
-  if (id && !kos) return <Loading />
+  if (id && !kos) {
+    return (
+      <Container maxWidth="md" sx={{ py: 4 }}>
+        <Text variant="h5" width="45%" sx={{ mb: 3 }} />
+        <Stack spacing={3}>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Stack spacing={2}>
+              <Text variant="h6" width={160} />
+              {[40, 40, 40, 40, 88, 88].map((h, i) => <Block key={i} height={h} />)}
+              <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>{Array.from({ length: 10 }, (_, i) => <Block key={i} width={80} height={32} />)}</Stack>
+              <Block width={90} height={36} />
+            </Stack>
+          </Paper>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Text variant="h6" width={80} sx={{ mb: 2 }} />
+            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' } }}>{Array.from({ length: 4 }, (_, i) => <Block key={i} height={140} />)}</Box>
+          </Paper>
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Text variant="h6" width={120} sx={{ mb: 2 }} />
+            {[0, 1].map((i) => <Box key={i} sx={{ py: 1.5 }}><Text width="40%" /><Text variant="body2" width="60%" /></Box>)}
+          </Paper>
+        </Stack>
+      </Container>
+    )
+  }
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>

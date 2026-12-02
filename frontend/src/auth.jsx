@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Box, CircularProgress } from '@mui/material'
 import { api, post } from './api'
+import { PageSkeleton } from './components/Skeletons'
 
 const AuthContext = createContext(null)
 
@@ -40,7 +40,7 @@ export function RequireRole({ roles, children }) {
   const { user } = useAuth()
   const location = useLocation()
   if (user === undefined) {
-    return <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}><CircularProgress /></Box>
+    return <PageSkeleton />
   }
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (roles && !roles.includes(user.role)) return <Navigate to={homeFor(user)} replace />

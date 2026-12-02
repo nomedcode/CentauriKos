@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Box, Button, Checkbox, Chip, CircularProgress, Drawer, FormControlLabel, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Badge, Box, Button, Checkbox, Chip, Drawer, FormControlLabel, MenuItem, Skeleton, Stack, TextField, Typography } from '@mui/material'
 import TuneIcon from '@mui/icons-material/Tune'
 import CheckIcon from '@mui/icons-material/Check'
 import { api, KOS_TYPES, useApi } from '../api'
 import KosCard from '../components/KosCard'
-import { Empty, ErrorBox, kosGrid, Loading } from '../components/Common'
+import { Empty, ErrorBox, kosGrid } from '../components/Common'
+import { KosCardSkeleton, KosGridSkeleton } from '../components/Skeletons'
 
 const SORTS = { terbaru: 'Terbaru', termurah: 'Harga terendah', termahal: 'Harga tertinggi', rating: 'Rating tertinggi' }
 const SIDEBAR = 300
@@ -69,7 +70,7 @@ export default function Search() {
     <Stack spacing={2} sx={{ p: 2.5 }}>
       <Box>
         <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>Filter</Typography>
-        <Typography variant="body2" color="text.secondary">{fresh ? `${result.total} kos ditemukan` : 'Memuat...'}</Typography>
+        <Typography variant="body2" color="text.secondary">{fresh ? `${result.total} kos ditemukan` : <Skeleton width={110} />}</Typography>
       </Box>
       <TextField select label="Urutkan" value={filters.sort || 'terbaru'} onChange={(e) => set('sort', e.target.value)}>
         {Object.entries(SORTS).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
@@ -115,11 +116,14 @@ export default function Search() {
           <Typography color="text.secondary">{fresh ? `${result.total} kos ditemukan` : ''}</Typography>
         </Stack>
         <ErrorBox message={error} />
-        {!fresh || (loading && page === 1) ? <Loading /> : result.items.length ? (
+        {!fresh || (loading && page === 1) ? <KosGridSkeleton count={PAGE_SIZE} /> : result.items.length ? (
           <>
-            <Box sx={kosGrid}>{result.items.map((k) => <KosCard key={k.id} kos={k} />)}</Box>
+            <Box sx={kosGrid}>
+              {result.items.map((k) => <KosCard key={k.id} kos={k} />)}
+              {loading && Array.from({ length: Math.min(PAGE_SIZE, result.total - result.items.length) }, (_, i) => <KosCardSkeleton key={i} />)}
+            </Box>
             <Box ref={sentinel} sx={{ display: 'flex', justifyContent: 'center', py: 3, color: 'text.secondary' }}>
-              {loading ? <CircularProgress size={28} /> : !hasMore && result.pages > 1 && <Typography variant="body2">Semua kos sudah ditampilkan</Typography>}
+              {!loading && !hasMore && result.pages > 1 && <Typography variant="body2">Semua kos sudah ditampilkan</Typography>}
             </Box>
           </>
         ) : <Empty icon="search_off" text="Tidak ada kos yang cocok dengan filter" />}

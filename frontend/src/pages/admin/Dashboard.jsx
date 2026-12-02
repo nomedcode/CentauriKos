@@ -1,14 +1,15 @@
 import { Box, Container } from '@mui/material'
 import { rupiah, useApi } from '../../api'
-import { ErrorBox, gridCols, Loading, PageTitle, StatCard } from '../../components/Common'
+import { ErrorBox, gridCols, PageTitle, StatCard } from '../../components/Common'
+import { StatGridSkeleton } from '../../components/Skeletons'
 
 export default function AdminDashboard() {
   const { data, loading, error } = useApi('admin/stats.php')
-  if (loading) return <Loading />
   return (
     <Container sx={{ py: 4 }}>
       <PageTitle title="Dashboard Admin" />
       <ErrorBox message={error} />
+      {loading && <StatGridSkeleton count={8} cols={[1, 2, 4]} />}
       {data && (
         <Box sx={gridCols(1, 2, 4)}>
           <StatCard icon="home_work" label="Pemilik kos" value={data.owners} />

@@ -2,16 +2,17 @@ import { Link as RouterLink } from 'react-router-dom'
 import { Box, Button, Container, Paper, Stack, Typography } from '@mui/material'
 import { rupiah, useApi } from '../../api'
 import { useAuth } from '../../auth'
-import { ErrorBox, gridCols, Loading, PageTitle, StatCard } from '../../components/Common'
+import { ErrorBox, gridCols, PageTitle, StatCard } from '../../components/Common'
+import { StatGridSkeleton } from '../../components/Skeletons'
 
 export default function OwnerDashboard() {
   const { user } = useAuth()
   const { data, loading, error } = useApi('owner/stats.php')
-  if (loading) return <Loading />
   return (
     <Container sx={{ py: 4 }}>
       <PageTitle title={`Halo, ${user.name}`} subtitle="Ringkasan usaha kos Anda" action={<Button variant="contained" component={RouterLink} to="/owner/properties/new">Tambah Kos</Button>} />
       <ErrorBox message={error} />
+      {loading && <StatGridSkeleton count={6} cols={[1, 2, 3]} />}
       {data && (
         <>
           <Box sx={gridCols(1, 2, 3)}>

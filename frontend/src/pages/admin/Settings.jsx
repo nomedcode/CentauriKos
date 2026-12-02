@@ -1,15 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Button, Container, InputAdornment, Paper, Stack, TextField } from '@mui/material'
+import { Box, Button, Container, InputAdornment, Paper, Stack, TextField } from '@mui/material'
 import { post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { Loading, PageTitle } from '../../components/Common'
+import { PageTitle } from '../../components/Common'
+import { Block, Text } from '../../components/Skeletons'
 
 export default function Settings() {
   const toast = useToast()
   const { data } = useApi('config.php')
   const [form, setForm] = useState(null)
   useEffect(() => { if (data) setForm(data) }, [data])
-  if (!form) return <Loading />
+  if (!form) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 4 }}>
+        <PageTitle title="Pengaturan" />
+        <Paper variant="outlined" sx={{ p: 3 }}>
+          <Stack spacing={2.5}>
+            {[0, 1, 2].map((i) => <Box key={i}><Block height={40} /><Text variant="caption" width="60%" sx={{ mt: 0.5, mx: 1.75 }} /></Box>)}
+            <Block width={90} height={36} />
+          </Stack>
+        </Paper>
+      </Container>
+    )
+  }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   const save = async (e) => {

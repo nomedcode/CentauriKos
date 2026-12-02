@@ -4,7 +4,8 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
-import { ErrorBox, Loading, PageTitle } from '../../components/Common'
+import { ErrorBox, PageTitle } from '../../components/Common'
+import { SkeletonRows } from '../../components/Skeletons'
 
 export default function Facilities() {
   const toast = useToast()
@@ -32,7 +33,7 @@ export default function Facilities() {
     <Container maxWidth="md" sx={{ py: 4 }}>
       <PageTitle title="Fasilitas" action={<Button variant="contained" onClick={() => setForm({ name: '', icon: 'check_circle' })}>Tambah Fasilitas</Button>} />
       <ErrorBox message={error} />
-      {loading && !data ? <Loading /> : (
+      {(
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
@@ -44,6 +45,7 @@ export default function Facilities() {
               </TableRow>
             </TableHead>
             <TableBody>
+              {!data && <SkeletonRows columns={4} />}
               {(data || []).map((f) => (
                 <TableRow key={f.id}>
                   <TableCell><Icon color="action">{f.icon}</Icon></TableCell>

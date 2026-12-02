@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography } from '@mui/material'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import { post, rupiah } from '../api'
+import { Block, Text } from './Skeletons'
 
 const POLL_MS = 3000
 
@@ -93,7 +94,15 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
             {payment?.payer_name && <Typography variant="body2" color="text.secondary">Dibayar oleh {payment.payer_name}{payment.issuer_name ? ` via ${payment.issuer_name}` : ''}</Typography>}
           </Stack>
         ) : !payment ? (
-          !error && <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
+          !error && (
+            <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+              <Text variant="h5" width={160} />
+              <Block width="100%" height={280} sx={{ maxWidth: 280 }} />
+              <Text width={120} />
+              <Text variant="body2" width="100%" />
+              <Text variant="body2" width="70%" />
+            </Stack>
+          )
         ) : (
           <Stack spacing={1.5} sx={{ alignItems: 'center', textAlign: 'center' }}>
             <Typography variant="h5" sx={{ fontWeight: 700 }}>{rupiah(payment.amount)}</Typography>

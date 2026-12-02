@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { formatDateTime, post, rupiah, useApi, WITHDRAWAL_STATUS } from '../../api'
 import { useToast } from '../../components/Toast'
-import { ErrorBox, Loading, PageTitle, WithdrawalStatus } from '../../components/Common'
+import { ErrorBox, PageTitle, WithdrawalStatus } from '../../components/Common'
+import { SkeletonRows } from '../../components/Skeletons'
 
 export default function Withdrawals() {
   const toast = useToast()
@@ -35,7 +36,7 @@ export default function Withdrawals() {
         {Object.entries(WITHDRAWAL_STATUS).map(([k, v]) => <MenuItem key={k} value={k}>{v.label}</MenuItem>)}
       </TextField>
       <ErrorBox message={error} />
-      {loading && !data ? <Loading /> : (
+      {(
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
@@ -50,6 +51,7 @@ export default function Withdrawals() {
               </TableRow>
             </TableHead>
             <TableBody>
+              {!data && <SkeletonRows columns={7} />}
               {(data || []).map((w) => (
                 <TableRow key={w.id}>
                   <TableCell>{formatDateTime(w.created_at)}</TableCell>
