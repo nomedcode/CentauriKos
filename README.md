@@ -1,4 +1,5 @@
 # Kost
+![Beranda Centauri Kos](docs/screenshots/home.png)
 
 Marketplace kos: Pemilik Kos, Pencari Kos, Admin Web. PHP 8.5 (tanpa framework, PDO) + MySQL 8.4 + React/Vite (MUI).
 
