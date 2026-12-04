@@ -1,16 +1,21 @@
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
-import { Box, Container, IconButton, InputBase, Stack, Typography } from '@mui/material'
+import { Box, CircularProgress, Container, IconButton, InputBase, Stack, Typography } from '@mui/material'
+import { NAVY } from '../theme'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
-import { post, useApi } from '../api'
+import { post } from '../api'
 import { useToast } from './Toast'
 import { CONTACT } from '../pages/Legal'
+import Logo from './Logo'
+import Constellation from './Constellation'
 
-const COLUMNS = [
-  ['Cari Kos', [['/search', 'Semua kos'], ['/search?type=putra', 'Kos putra'], ['/search?type=putri', 'Kos putri'], ['/search?type=campur', 'Kos campur'], ['/search?available=1', 'Masih ada kamar']]],
-  ['Pencari Kos', [['/register', 'Buat akun'], ['/favorites', 'Favorit'], ['/bookings', 'Booking saya']]],
-  ['Pemilik Kos', [['/register?role=owner', 'Daftarkan kos'], ['/owner', 'Dashboard'], ['/owner/balance', 'Saldo & penarikan']]],
-  ['Legal', [['/terms', 'Syarat & Ketentuan'], ['/privacy', 'Kebijakan Privasi'], [`mailto:${CONTACT}`, 'Hubungi kami']]],
+// Only the links people actually look for in a footer; browsing links live in the navbar.
+const LINKS = [
+  ['/search', 'Cari kos'],
+  ['/register?role=owner', 'Daftarkan kos'],
+  ['/terms', 'Syarat & Ketentuan'],
+  ['/privacy', 'Kebijakan Privasi'],
+  [`mailto:${CONTACT}`, 'Hubungi kami'],
 ]
 
 const MUTED = 'rgba(255, 255, 255, 0.6)'
@@ -34,11 +39,21 @@ function Subscribe() {
   }
 
   return (
-    <Box sx={{ maxWidth: 420 }}>
-      <Typography sx={{ fontWeight: 700, fontSize: 20, mb: 2 }}>Dapatkan kabar kos terbaru.</Typography>
-      <Box component="form" onSubmit={submit} sx={{ display: 'flex', alignItems: 'center', borderBottom: 1, borderColor: 'rgba(255, 255, 255, 0.3)', '&:focus-within': { borderColor: '#fff' } }}>
-        <InputBase type="email" required placeholder="Masukkan emailmu" value={email} onChange={(e) => setEmail(e.target.value)} sx={{ flex: 1, color: '#fff', fontSize: 17, py: 1, '& input::placeholder': { color: MUTED, opacity: 1 } }} />
-        <IconButton type="submit" disabled={loading} aria-label="Berlangganan" sx={{ color: '#fff' }}><ArrowForwardIcon /></IconButton>
+    <Box sx={{ width: '100%', maxWidth: 400 }}>
+      <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 1.25, color: 'rgba(255,255,255,0.85)' }}>Dapatkan info kos terbaru</Typography>
+      <Box component="form" onSubmit={submit} sx={{
+        display: 'flex', alignItems: 'center', p: 0.5, pl: 2, borderRadius: 999,
+        bgcolor: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.16)', transition: 'all .2s',
+        '&:focus-within': { bgcolor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(212,162,76,0.6)' },
+      }}>
+        <InputBase type="email" required placeholder="Email kamu" value={email} onChange={(e) => setEmail(e.target.value)}
+          sx={{ flex: 1, color: '#fff', fontSize: 14, '& input::placeholder': { color: MUTED, opacity: 1 } }} />
+        <IconButton type="submit" disabled={loading} aria-label="Berlangganan" size="small" sx={{
+          width: 36, height: 36, bgcolor: 'secondary.main', color: NAVY, transition: 'transform .2s',
+          '&:hover': { bgcolor: 'secondary.main', transform: 'translateX(2px)' }, '&.Mui-disabled': { bgcolor: 'secondary.main' },
+        }}>
+          {loading ? <CircularProgress size={16} sx={{ color: NAVY }} /> : <ArrowForwardIcon fontSize="small" />}
+        </IconButton>
       </Box>
     </Box>
   )
@@ -46,30 +61,30 @@ function Subscribe() {
 
 function FooterLink({ to, children }) {
   const props = to.startsWith('mailto:') ? { component: 'a', href: to } : { component: RouterLink, to }
-  return <Typography {...props} sx={{ color: MUTED, textDecoration: 'none', fontWeight: 500, '&:hover': { color: '#fff' } }}>{children}</Typography>
+  return <Typography {...props} sx={{ color: MUTED, textDecoration: 'none', fontSize: 14, fontWeight: 500, transition: 'color .2s', '&:hover': { color: '#fff' } }}>{children}</Typography>
 }
 
 export default function Footer() {
-  const { data: cities } = useApi('properties/cities.php')
-  const columns = [COLUMNS[0], ['Kota', (cities || []).map((c) => [`/search?city=${encodeURIComponent(c.city)}`, c.city])], ...COLUMNS.slice(1)]
   return (
-    <Box component="footer" sx={{ bgcolor: '#111', color: '#fff' }}>
-      <Container maxWidth="xl" sx={{ py: { xs: 6, md: 10 }, display: 'grid', gap: 6, gridTemplateColumns: { xs: '1fr', lg: '1fr 1.7fr' } }}>
-        <Box>
-          <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.08em', mb: 4 }}>CENTAURI KOS</Typography>
+    <Box component="footer" sx={{ bgcolor: 'night.main', color: '#fff', borderTop: '1px solid rgba(255,255,255,0.06)', position: 'relative', overflow: 'hidden' }}>
+      <Box sx={{ position: 'absolute', right: -30, top: -40, width: 340, pointerEvents: 'none', display: { xs: 'none', md: 'block' } }}>
+        <Constellation labels={false} opacity={0.18} spin={false} />
+      </Box>
+      <Container maxWidth="xl" sx={{ position: 'relative', pt: { xs: 5, md: 6 }, pb: 3 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { md: 'flex-end' }, gap: 4 }}>
+          <Box sx={{ maxWidth: 380 }}>
+            <Logo size={28} sx={{ mb: 1.5 }} />
+            <Typography sx={{ color: MUTED, fontSize: 14, lineHeight: 1.6 }}>Cari dan sewa kos dengan foto asli, harga transparan, dan pembayaran aman.</Typography>
+          </Box>
           <Subscribe />
-          <Typography variant="body2" sx={{ color: MUTED, mt: 5 }}>© {new Date().getFullYear()} Centauri Kos. Hak cipta dilindungi.</Typography>
-        </Box>
-        <Box sx={{ display: 'grid', columnGap: 3, rowGap: 5, gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)', md: 'repeat(5, 1fr)' } }}>
-          {columns.map(([title, links]) => (
-            <Box key={title}>
-              <Typography sx={{ fontWeight: 700, fontSize: 17, mb: 2.5 }}>{title}</Typography>
-              <Stack spacing={1.75}>
-                {links.map(([to, label]) => <FooterLink key={to} to={to}>{label}</FooterLink>)}
-              </Stack>
-            </Box>
-          ))}
-        </Box>
+        </Stack>
+
+        <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ mt: { xs: 4, md: 5 }, pt: 2.5, borderTop: '1px solid rgba(255,255,255,0.1)', justifyContent: 'space-between', alignItems: { sm: 'center' }, gap: 2 }}>
+          <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 1 }}>
+            {LINKS.map(([to, label]) => <FooterLink key={to} to={to}>{label}</FooterLink>)}
+          </Stack>
+          <Typography sx={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, flexShrink: 0 }}>© {new Date().getFullYear()} Centauri Kos</Typography>
+        </Stack>
       </Container>
     </Box>
   )

@@ -8,6 +8,8 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // Docker on Windows doesn't forward file-change events; poll instead.
+    watch: { usePolling: true, interval: 300 },
     proxy: {
       '/api': { target, changeOrigin: true },
       '/uploads': { target, changeOrigin: true },

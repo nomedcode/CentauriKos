@@ -5,9 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
     <title>Kost — Cari Kos Mudah</title>
+    <script>
+      // Apply the saved light/dark choice before first paint (MUI stores it under "mui-mode").
+      try {
+        var m = localStorage.getItem('mui-mode')
+        if (m === 'system') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.classList.add(m === 'dark' ? 'dark' : 'light')
+      } catch (e) {}
+      // Calm, lighter animations for devices that would struggle (see src/perf.js).
+      // localStorage "perf" = "lite" | "full" forces either mode for testing.
+      try {
+        var n = navigator, forced = localStorage.getItem('perf')
+        var lite = forced ? forced === 'lite'
+          : matchMedia('(prefers-reduced-motion: reduce)').matches || (n.connection && n.connection.saveData) ||
+            (n.deviceMemory && n.deviceMemory < 4) || (n.hardwareConcurrency && n.hardwareConcurrency < 4)
+        if (lite) document.documentElement.classList.add('lite')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
