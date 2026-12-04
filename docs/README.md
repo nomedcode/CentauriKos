@@ -2,6 +2,8 @@
 
 Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indonesia. Owners list kos and room types, seekers book and pay with QRIS (DOKU), and admins moderate and pay out owner balances.
 
+![Home page](screenshots/home.png)
+
 | Doc | Read it when |
 | --- | --- |
 | [setup.md](setup.md) | Running the stack, demo accounts, resetting or changing the database |
@@ -10,6 +12,7 @@ Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indone
 | [backend.md](backend.md) | Adding or changing a PHP endpoint; endpoint reference |
 | [frontend.md](frontend.md) | Adding pages, routes, forms, or UI components |
 | [conventions.md](conventions.md) | Code and UI style rules, commits, how to verify changes |
+| [screenshots.md](screenshots.md) | What every main page looks like, per role |
 
 ## Stack at a glance
 
