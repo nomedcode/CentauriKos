@@ -6,7 +6,7 @@ import { Text } from '../../components/Skeletons'
 import { Photo } from '../../components/KosCard'
 
 export default function Bookings() {
-  const { data, loading, error } = useApi('bookings/list.php')
+  const { data, loading, error } = useApi('bookings/list')
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
       <PageTitle title="Booking Saya" />

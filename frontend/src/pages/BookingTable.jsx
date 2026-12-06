@@ -8,7 +8,7 @@ export default function BookingTable({ title, admin }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const filters = Object.fromEntries(params)
-  const { data, loading, error } = useApi('bookings/list.php', filters)
+  const { data, loading, error } = useApi('bookings/list', filters)
   const set = (k, v) => setParams(Object.fromEntries(Object.entries({ ...filters, [k]: v }).filter(([, x]) => x)))
 
   return (

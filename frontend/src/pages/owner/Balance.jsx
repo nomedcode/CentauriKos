@@ -15,7 +15,7 @@ const BANKS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', '
 
 export default function Balance() {
   const { pathname } = useLocation()
-  const { data, error, reload } = useApi('owner/withdrawals/list.php')
+  const { data, error, reload } = useApi('owner/withdrawals/list')
   const tab = TABS.find(([t]) => t && pathname.startsWith(`${BASE}/${t}`))?.[0] ?? ''
 
   return (
@@ -114,7 +114,7 @@ export function WithdrawForm() {
     if (!value || error) return
     setSaving(true)
     try {
-      await post('owner/withdrawals/request.php', { amount: value })
+      await post('owner/withdrawals/request', { amount: value })
       await reload()
       toast('Permintaan penarikan dikirim')
       navigate(BASE)
@@ -159,7 +159,7 @@ export function BankForm() {
     e.preventDefault()
     setSaving(true)
     try {
-      setUser(await post('owner/bank.php', form))
+      setUser(await post('owner/bank', form))
       toast('Rekening disimpan')
       if (firstTime) navigate(`${BASE}/withdraw`)
     } catch (err) {

@@ -10,7 +10,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import StarOutlineIcon from '@mui/icons-material/StarBorder'
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
-import { api, KOS_TYPES, post, useApi } from '../../api'
+import { KOS_TYPES, post, uploadImage, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, gridCols, StatCard } from '../../components/Common'
 import { FormSection } from '../../components/FormParts'
@@ -26,7 +26,7 @@ export const useKos = () => useOutletContext()
 export default function KosManage() {
   const { id } = useParams()
   const { pathname } = useLocation()
-  const { data: kos, error, reload } = useApi('properties/detail.php', { id })
+  const { data: kos, error, reload } = useApi('properties/detail', { id })
   const base = `/owner/properties/${id}`
   const tab = TABS.find(([t]) => t && pathname.startsWith(`${base}/${t}`))?.[0] ?? ''
 
@@ -121,7 +121,7 @@ export function KosInfo() {
     if (Object.keys(found).length) return toast('Lengkapi alamat kos dulu', 'error')
     setSaving(true)
     try {
-      await post('owner/properties/save.php', { ...form, id: kos.id })
+      await post('owner/properties/save', { ...form, id: kos.id })
       await reload()
       toast('Perubahan disimpan')
     } catch (err) {
@@ -177,10 +177,9 @@ export function KosPhotos() {
     if (!list.length) return
     for (let i = 0; i < list.length; i++) {
       setProgress(`Mengunggah ${i + 1} dari ${list.length}...`)
-      const body = new FormData()
-      body.append('kos_id', kos.id)
-      body.append('photo', list[i])
-      await api('owner/photos/upload.php', { method: 'POST', body }).catch((err) => toast(`${list[i].name}: ${err.message}`, 'error'))
+      await uploadImage(list[i], 'kos_photo', { kos_id: kos.id })
+        .then((key) => post('owner/photos/upload', { kos_id: kos.id, key }))
+        .catch((err) => toast(`${list[i].name}: ${err.message}`, 'error'))
     }
     await reload()
     setProgress(null)
@@ -188,7 +187,7 @@ export function KosPhotos() {
   }
 
   const reorder = async (ids) => {
-    await post('owner/photos/reorder.php', { kos_id: kos.id, ids }).catch((err) => toast(err.message, 'error'))
+    await post('owner/photos/reorder', { kos_id: kos.id, ids }).catch((err) => toast(err.message, 'error'))
     reload()
   }
   const move = (i, dir) => {
@@ -202,7 +201,7 @@ export function KosPhotos() {
   }
   const remove = async (photo) => {
     if (!window.confirm('Hapus foto ini?')) return
-    await post('owner/photos/delete.php', { id: photo.id }).catch((err) => toast(err.message, 'error'))
+    await post('owner/photos/delete', { id: photo.id }).catch((err) => toast(err.message, 'error'))
     reload()
   }
 

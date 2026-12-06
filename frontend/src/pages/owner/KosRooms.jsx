@@ -19,7 +19,7 @@ export function KosRooms() {
   const remove = async (room) => {
     if (!window.confirm(`Hapus tipe kamar "${room.name}"?`)) return
     try {
-      await post('owner/rooms/delete.php', { id: room.id })
+      await post('owner/rooms/delete', { id: room.id })
       toast('Tipe kamar dihapus')
       reload()
     } catch (err) {
@@ -104,7 +104,7 @@ export function RoomForm() {
     if (Object.keys(found).length) return
     setSaving(true)
     try {
-      await post('owner/rooms/save.php', {
+      await post('owner/rooms/save', {
         id: room?.id,
         kos_id: kos.id,
         name: form.name,

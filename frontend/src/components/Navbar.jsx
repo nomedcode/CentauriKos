@@ -103,7 +103,7 @@ export default function Navbar() {
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 40 })
   const home = pathname === '/'
   const overlay = home && !scrolled
-  const { data: cities } = useApi('properties/cities.php')
+  const { data: cities } = useApi('properties/cities')
   const [anchor, setAnchor] = useState(null)
   const [drawer, setDrawer] = useState(false)
   const nav = navFor(user?.role || 'guest', cities, openAuth)

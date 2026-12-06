@@ -47,7 +47,7 @@ export default function KosCreate() {
     if (!last) return setStep(step + 1)
     setSaving(true)
     try {
-      const res = await post('owner/properties/save.php', form)
+      const res = await post('owner/properties/save', form)
       toast('Kos berhasil dibuat. Sekarang tambahkan foto.')
       navigate(`/owner/properties/${res.id}/photos`, { replace: true })
     } catch (err) {

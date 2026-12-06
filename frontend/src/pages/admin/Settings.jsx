@@ -7,7 +7,7 @@ import { Block, Text } from '../../components/Skeletons'
 
 export default function Settings() {
   const toast = useToast()
-  const { data } = useApi('config.php')
+  const { data } = useApi('config')
   const [form, setForm] = useState(null)
   useEffect(() => { if (data) setForm(data) }, [data])
   if (!form) {
@@ -28,7 +28,7 @@ export default function Settings() {
   const save = async (e) => {
     e.preventDefault()
     try {
-      await post('admin/settings/save.php', form)
+      await post('admin/settings/save', form)
       toast('Pengaturan disimpan')
     } catch (err) {
       toast(err.message, 'error')

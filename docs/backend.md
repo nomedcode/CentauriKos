@@ -1,112 +1,225 @@
 # Backend
 
-PHP 8.5, no framework, no Composer packages. Code is procedural: small helper functions in `backend/src/`, and one file per endpoint in `backend/public/api/`.
+TypeScript on Node 26 with [Hono](https://hono.dev), mysql2 (raw SQL) and zod. The same app runs locally (`src/server.ts`) and on AWS Lambda (`src/lambda.ts`, see [deployment.md](deployment.md)).
 
-## Writing an endpoint
+Node 26 runs `.ts` files directly (type stripping), so there is no compile step in development. Use only erasable TypeScript syntax: no `enum`, no `namespace`, no constructor parameter properties. `tsc` enforces this through `erasableSyntaxOnly`.
 
-Create `backend/public/api/<area>/<action>.php`. The URL is the file path.
+## Layout
 
-```php
-<?php
-require dirname(__DIR__, 3) . '/src/bootstrap.php';   // one dirname level per folder below public/
-method('POST');
-
-$user = require_user('owner');                        // no args = any signed-in user
-$kosId = int_in('kos_id', 1);                          // required int, min 1
-$name = str_in('name', 100, true, 'Nama tipe kamar');  // required string, max 100, label for errors
-$note = str_in('note', 1000);                          // optional: returns null when empty
-
-if (!value('SELECT id FROM kos WHERE id = ? AND owner_id = ?', [$kosId, $user['id']])) {
-    fail('Kos tidak ditemukan', 404);
-}
-q('INSERT INTO room_types (kos_id, name) VALUES (?, ?)', [$kosId, $name]);
-ok(['id' => (int) db()->lastInsertId()]);
+```
+backend/src/
+├── app.ts              createApp(): global middleware, /api routes, error handlers
+├── routes.ts           the single list of every URL prefix → module router
+├── server.ts           local dev server (:8080), serves /uploads and the local upload receiver
+├── lambda.ts           Lambda handler
+├── config/             env.ts (validated env), features.ts (isDemoMode, isDokuConfigured)
+├── db/                 pool.ts (mysql2 pool), query.ts (query helpers + transaction)
+├── middleware/         auth (Bearer token → user), require-role, demo-mode-only, security-headers, error-handler
+├── helpers/            small reusable functions (validation, dates, errors, tokens, passwords, ...)
+├── storage/            file storage: local disk or S3, plus the image upload flow
+├── types/app-env.ts    Hono context type (c.get('user'))
+├── modules/<domain>/   one folder per domain (see below)
+└── scripts/            seed.ts, demo-data.ts, demo-avatars.ts
 ```
 
-Rules:
+Imports use the `#/` alias for `src/`, e.g. `import { fail } from '#/helpers/http-error.ts'`. It is defined in `package.json` `"imports"` and works natively in Node, `tsc`, esbuild and vitest. Files in the same folder use `./x.ts`. Always write the `.ts` extension.
 
-- **Always scope by ownership** (`owner_id = ?`, `find_booking($id, $user)`) and return 404 for rows the user doesn't own.
-- GET endpoints read `query_str()` / `query_int()`. POST endpoints read a JSON body via `input()`, `str_in()`, `int_in()`. Multipart uploads use `$_FILES` + `save_image()`.
-- Error messages are user-facing **Bahasa Indonesia**. Use 422 for validation, 404 for not found or not owned, 409 for state conflicts, 403 for forbidden.
-- Use `tx(fn)` with `SELECT ... FOR UPDATE` when a check and a write must be atomic (approving a booking, applying a payment).
-- `ok()` and `fail()` never return (`never` type). Code after them doesn't run.
-- Keep comments minimal. Don't add abstractions for one endpoint.
-- Settings: `setting('platform_fee_percent')`. Add new keys to `SETTING_DEFAULTS` and `public_settings()` if the frontend needs them.
+## Layers
+
+Each domain folder (`modules/bookings/`, `modules/properties/`, …) holds some of:
+
+| File | Responsibility |
+| --- | --- |
+| `*.routes.ts` | Hono routers. One per audience, e.g. `propertyRoutes`, `ownerPropertyRoutes`, `adminPropertyRoutes`. Role guards go here: `router.use(requireRole('owner'))`. |
+| `*.controller.ts` | One handler per endpoint, built with `factory.createHandlers(validateJson(schema), async (c) => ...)`. Reads input and the user, calls **one** service function, returns `c.json(...)`. No SQL, no business rules. |
+| `*.service.ts` | Business rules, ownership checks, transactions and user-facing errors (`fail(...)`). Exported as an object, e.g. `bookingService.approve`. |
+| `*.repository.ts` | SQL only. Exported as an object of small functions, e.g. `bookingRepository.lockById`. Returns rows typed with interfaces. |
+| `*.presenter.ts` | Turns rows into response JSON (number casting, hiding fields), e.g. `toPublicUser`, `formatBooking`. |
+| `*.types.ts`, `*.schemas.ts` | Row interfaces, zod request schemas. |
+
+Dependencies point downward: routes → controller → service → repository/presenter. Services may use other modules' services and repositories. Repositories never import services.
+
+`routes.ts` mounts every router at its URL prefix, so it is the place to see the whole API.
+
+## Adding an endpoint
+
+Example: `POST /api/owner/rooms/duplicate` that copies a room type.
+
+1. **Repository.** Add the SQL in `modules/rooms/room.repository.ts`:
+
+   ```ts
+   async duplicate(id: number): Promise<number> {
+     const result = await execute(
+       `INSERT INTO room_types (kos_id, name, size, description, price_monthly, total_units)
+        SELECT kos_id, CONCAT(name, ' (salinan)'), size, description, price_monthly, total_units
+        FROM room_types WHERE id = ?`,
+       [id],
+     )
+     return result.insertId
+   },
+   ```
+
+2. **Service.** Add the rules in `modules/rooms/room.service.ts`:
+
+   ```ts
+   async function duplicate(ownerId: number, roomId: number): Promise<number> {
+     const room = await roomRepository.findOwned(roomId, ownerId)
+     if (!room) {
+       fail('Tipe kamar tidak ditemukan', 404)
+     }
+     return roomRepository.duplicate(room.id)
+   }
+   // ...and add it to `export const roomService = { ... }`
+   ```
+
+3. **Controller.** Validate input and call the service in `modules/rooms/room.controller.ts`:
+
+   ```ts
+   const duplicateRoomSchema = z.object({
+     id: requiredInt('id', { min: 1 }),
+   })
+
+   export const duplicate = factory.createHandlers(validateJson(duplicateRoomSchema), async (c) => {
+     const id = await roomService.duplicate(currentUser(c).id, c.req.valid('json').id)
+     return c.json({ id })
+   })
+   ```
+
+4. **Route.** Add it to `modules/rooms/room.routes.ts` (the router already has `requireRole('owner')`):
+
+   ```ts
+   ownerRoomRoutes.post('/duplicate', ...roomController.duplicate)
+   ```
+
+5. **Check.** Run `npm run typecheck`, then call the endpoint (see [Calling the API](#calling-the-api)).
+
+## Rules
+
+- **Always scope by ownership** (`owner_id = ?`, `bookingService.findForUser(id, user)`) and return 404 for rows the user doesn't own.
+- **Status codes:** 422 validation, 401 not signed in, 403 wrong role, 404 not found or not owned, 409 state conflict.
+- **Errors** are user-facing **Bahasa Indonesia**. Throw them with `fail(message, status)`, which never returns. Unexpected errors become a 500 with a generic message and are logged.
+- **Transactions:** wrap a check plus a write that must be atomic in `transaction(async () => { ... })` and lock rows with `... FOR UPDATE` (see `bookingService.approve`, `applyPayment`). Every repository call inside the callback automatically uses the transaction's connection (AsyncLocalStorage). Nested calls join the outer transaction.
+- **SQL:** always use `?` placeholders. Arrays expand for `IN (?)`. Guard against empty arrays.
+- **Dates:** the DB stores Jakarta wall-clock time and Lambda runs in UTC. Never use `new Date().toISOString().slice(0, 10)` for "today". Use `helpers/date.ts` (`todayInJakarta`, `toSqlDateTime`, `addMonths`, …) or SQL `NOW()`/`CURDATE()`. Each DB connection runs `SET time_zone = '+07:00'`.
+- **Settings:** `settingsService.getSettings()` reads the table on every call (no cache across Lambda invocations). To add a key, add it to `SETTING_DEFAULTS` and `Settings` in `settings.service.ts`.
+- **No module-level state** besides caches that are safe to lose (Lambda reuses or discards instances at any time).
+- Keep comments for the *why*. Prefer clear names over comments.
 
 ## Helper reference
 
 | Helper | Purpose |
 | --- | --- |
-| `q($sql, $params)` | Prepared statement, returns `PDOStatement` |
-| `row()`, `rows()`, `value()` | First row (or `null`), all rows, first column of the first row |
-| `tx(callable)` | Transaction; rolls back on exception, returns the callable's value |
-| `in_placeholders($values)` | `?, ?, ?` for `IN (...)` |
-| `method(...$m)` | 405 unless the request method matches |
-| `input()` | Decoded JSON body (falls back to `$_POST`) |
-| `str_in($key, $max, $required, $label)` | Trimmed string or `null`; 422 on missing or too long |
-| `int_in($key, $min, $max, $required, $label)` | Validated int or `null` |
-| `query_str($key)`, `query_int($key, $default)` | Query-string readers |
-| `ok($data)`, `fail($msg, $status)` | JSON response / throw `HttpError` |
-| `require_user(...$roles)`, `current_user()` | 401/403 guard, or nullable current user |
-| `public_user($user)` | Safe user shape for responses (no password hash) |
-| `save_image($file, $folder)` | Validates JPG/PNG/WEBP ≤ 5MB, saves to `/uploads/<folder>/<random>.<ext>`, returns the public path |
-| `delete_upload($path)` | Deletes a file under `/uploads/` |
-| `quote()`, `available_units()`, `expire_overdue()`, `find_booking()`, `format_booking()`, `owner_balance()` | Booking domain, see [domain.md](domain.md) |
-| `region_path($code)` | Region names for a kelurahan code, or `null` if invalid |
-| `demo_mode()`, `doku_configured()` | Feature flags |
+| `query<T>(sql, params)`, `queryOne`, `queryValue`, `queryNumber` (`db/query.ts`) | All rows, first row or `null`, first column, first column as a number |
+| `execute(sql, params)` | INSERT/UPDATE/DELETE → `{ affectedRows, insertId }` |
+| `transaction(fn)` | Runs `fn` in a transaction; rolls back on throw |
+| `fail(message, status)` (`helpers/http-error.ts`) | Throws a user-facing `HttpError` |
+| `requiredString(label, max)`, `optionalString(label, max)` (`helpers/validation.ts`) | Trimmed string. Empty optional → `null`. Messages: "X wajib diisi", "X maksimal N karakter" |
+| `requiredInt(label, {min, max})`, `optionalInt(...)` | Integer from a number or numeric string. "X harus berupa angka", "X di luar batas yang diizinkan" |
+| `idList()` | Array of positive unique ids; invalid entries dropped |
+| `validateJson(schema)` | Hono middleware; first problem → 422. Use `c.req.valid('json')` in the handler |
+| `queryString(c, key)`, `queryInt(c, key, fallback)` (`helpers/request.ts`) | Lenient query-string readers |
+| `requireRole(...roles)`, `currentUser(c)` (`middleware/require-role.ts`) | Route guard (no roles = any signed-in user); the guarded user in a handler |
+| `c.get('user')` | Current user or `null` (set by `middleware/auth.ts` for every request) |
+| `createToken(user)`, `verifyToken(token)` (`helpers/token.ts`) | JWT (HS256, `JWT_SECRET`, `JWT_EXPIRES_DAYS`) |
+| `hashPassword`, `verifyPassword` (`helpers/password.ts`) | bcrypt; accepts old PHP `$2y$` hashes |
+| `todayInJakarta`, `toSqlDateTime`, `sqlDateTimeToIso`, `addDays`, `addMonths`, `isValidDate` (`helpers/date.ts`) | Jakarta-time date handling |
+| `formatRupiah(n)` (`helpers/money.ts`) | `Rp1.500.000` for messages |
+| `randomHex(bytes)` (`helpers/random.ts`) | Random codes and file names |
+| `createImageUploadTarget`, `claimUploadedImage` (`storage/image-upload.ts`) | Two-step image upload, see below |
+| `getStorage()`, `deleteUploadedFile(path)` (`storage/storage.ts`) | Storage driver; delete a `/uploads/...` file |
+| `isDemoMode()`, `isDokuConfigured()` (`config/features.ts`) | Feature flags |
+| `env` (`config/env.ts`) | Typed, validated environment variables |
+
+## Authentication
+
+- `POST /api/auth/login` and `/api/auth/register` return `{ user, token }`. The frontend stores `token` in `localStorage` and sends `Authorization: Bearer <token>` on every request.
+- `middleware/auth.ts` verifies the token and loads the user with `is_active = 1` on every request. An invalid or expired token, or a deactivated user, is treated as a guest. Protected routes then return 401 and the frontend drops the token.
+- There is no logout endpoint; logging out deletes the token in the browser. Tokens cannot be revoked early. Deactivating a user takes effect immediately because of the per-request check.
+- There is no CSRF check: the browser never attaches bearer tokens on its own.
+
+## Uploads
+
+Images never pass through the API (Lambda has a 6 MB request limit):
+
+1. `POST /api/uploads/presign {purpose: 'avatar' | 'kos_photo', kos_id?, content_type, size}`
+   - Checks permissions, the type (JPG/PNG/WEBP) and the size (≤ 5 MB).
+   - Returns `{ key, url, fields }`.
+2. The browser POSTs `fields` + `file` as multipart to `url`:
+   - an S3 presigned POST in production;
+   - the dev-only receiver `/api/uploads/local` with an HMAC-signed policy when `STORAGE_DRIVER=local`.
+3. `POST /api/auth/avatar {key}` or `POST /api/owner/photos/upload {kos_id, key}`:
+   - `claimUploadedImage` checks the key's folder, reads the first bytes to confirm a real image, and rejects keys already in use;
+   - then the public path `/uploads/<folder>/<file>` is stored.
+
+The frontend helper is `uploadImage(file, purpose, extra)` in `frontend/src/api.js`. Locally, files live in `UPLOADS_DIR` (the `uploads` Docker volume) and `src/server.ts` serves `/uploads/*`. In production, CloudFront serves `/uploads/*` from the bucket.
 
 ## Endpoint reference
 
-Auth column: `public` = no login; `optional` = response varies when signed in; `user` = any signed-in user; otherwise the required role(s). All POST endpoints need the `X-Requested-With: fetch` header except `payments/doku-notify.php`.
+Auth column: `public` = no login; `optional` = response varies when signed in; `user` = any signed-in user; otherwise the required role(s). Bodies are JSON.
 
 | Endpoint | Method | Auth | Purpose |
 | --- | --- | --- | --- |
-| `config.php` | GET | public | Fee %, payment window, min withdrawal, `payments_enabled`, `demo_mode` |
-| `facilities.php` | GET | public | Facility list |
-| `regions.php` | GET | public | Provinces, or children of `?parent=` |
-| `newsletter/subscribe.php` | POST | public | `{email}` |
-| `auth/me.php` | GET | optional | Current user or `null` |
-| `auth/login.php` | POST | public | `{email, password}` → user |
-| `auth/register.php` | POST | public | `{role, name, email, phone, password}` → user |
-| `auth/logout.php` | POST | public | |
-| `auth/profile.php` | POST | user | Update name, phone, password |
-| `auth/avatar.php` | POST | user | Multipart `photo` → user |
-| `properties/search.php` | GET | optional | `q, city, type, facilities=1,2, min_price, max_price, available=1, sort, page, limit (≤48)` → `{items, total}` |
-| `properties/detail.php` | GET | optional | `?id=` kos with photos, facilities, rooms, reviews, owner |
-| `properties/cities.php` | GET | public | Cities with active kos |
-| `favorites/list.php` | GET | seeker | |
-| `favorites/toggle.php` | POST | seeker | `{kos_id}` → `{is_favorite}` |
-| `bookings/quote.php` | GET | public | `?room_type_id, months, start_date` → price breakdown |
-| `bookings/create.php` | POST | seeker | `{room_type_id, months, start_date, note}` |
-| `bookings/list.php` | GET | seeker, owner, admin | Scoped to the caller |
-| `bookings/detail.php` | GET | user | `?id=`; must be a party to the booking, or admin |
-| `bookings/approve.php` / `reject.php` | POST | owner | `{id}` |
-| `bookings/cancel.php` | POST | seeker | `{id}`; only `pending` / `awaiting_payment` |
-| `payments/create.php` | POST | seeker | `{booking_id}` → QR payment |
-| `payments/reconcile.php` | POST | seeker, owner, admin | Re-check payment status |
-| `payments/demo-pay.php` | POST | seeker | Demo mode only |
-| `payments/doku-notify.php` | POST | public | DOKU callback |
-| `reviews/create.php` | POST | seeker | Paid booking only, one review each |
-| `owner/stats.php` | GET | owner | Dashboard numbers |
-| `owner/properties/list.php` | GET | owner | |
-| `owner/properties/save.php` | POST | owner | Create/update kos; `{id?, name, type, region_code, postal_code, address, description, rules, facilities[], status}` |
-| `owner/properties/delete.php` | POST | owner | `{id}` |
-| `owner/photos/upload.php` / `delete.php` / `reorder.php` | POST | owner | Kos photos |
-| `owner/rooms/save.php` / `delete.php` | POST | owner | Room types |
-| `owner/bank.php` | POST | owner | Bank account → user |
-| `owner/withdrawals/list.php` | GET | owner | Balance + history + `min_withdrawal` |
-| `owner/withdrawals/request.php` | POST | owner | `{amount}` |
-| `admin/stats.php` | GET | admin | |
-| `admin/users/list.php`, `toggle.php` | GET/POST | admin | |
-| `admin/properties/list.php`, `status.php` | GET/POST | admin | Suspend/activate kos |
-| `admin/withdrawals/list.php`, `process.php` | GET/POST | admin | Mark paid/rejected |
-| `admin/facilities/save.php`, `delete.php` | POST | admin | |
-| `admin/settings/save.php` | POST | admin | Fee %, payment window, min withdrawal |
+| `config` | GET | public | Fee %, payment window, min withdrawal, `payments_enabled`, `demo_mode` |
+| `facilities` | GET | public | Facility list |
+| `regions` | GET | public | Provinces, or children of `?parent=` |
+| `newsletter/subscribe` | POST | public | `{email}` |
+| `auth/me` | GET | optional | Current user or `null` |
+| `auth/login` | POST | public | `{email, password}` → `{user, token}` |
+| `auth/register` | POST | public | `{role, name, email, phone, password}` → `{user, token}` |
+| `auth/profile` | POST | user | Update name, phone, password (`current_password`, `new_password`) |
+| `auth/avatar` | POST | user | `{key}` from `uploads/presign` → user |
+| `uploads/presign` | POST | user | `{purpose, kos_id?, content_type, size}` → `{key, url, fields}` |
+| `properties/search` | GET | optional | `q, city, type, facilities=1,2, min_price, max_price, available=1, sort, page, limit (≤48)` → `{items, total, page, pages}` |
+| `properties/detail` | GET | optional | `?id=` kos with photos, facilities, rooms, reviews, owner |
+| `properties/cities` | GET | public | Cities with active kos |
+| `favorites/list` | GET | seeker | |
+| `favorites/toggle` | POST | seeker | `{kos_id}` → `{is_favorite}` |
+| `bookings/quote` | GET | public | `?room_type_id, months, start_date` → price breakdown |
+| `bookings/create` | POST | seeker | `{room_type_id, months, start_date, note}` |
+| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kos_id, q` |
+| `bookings/detail` | GET | user | `?id=`; must be a party to the booking, or admin |
+| `bookings/approve` / `reject` | POST | owner | `{id}` / `{id, reason}` |
+| `bookings/cancel` | POST | seeker | `{id}`; only `pending` / `awaiting_payment` |
+| `payments/create` | POST | seeker | `{booking_id}` → QR payment |
+| `payments/reconcile` | POST | seeker, owner, admin | `{booking_id}`; re-check payment status |
+| `payments/demo-pay` | POST | seeker | Demo mode only |
+| `payments/doku-notify` | POST | public | DOKU callback |
+| `reviews/create` | POST | seeker | `{booking_id, rating, comment}`; paid booking only, one review each |
+| `owner/stats` | GET | owner | Dashboard numbers and balance |
+| `owner/properties/list` | GET | owner | |
+| `owner/properties/save` | POST | owner | Create/update kos; `{id?, name, type, region_code, postal_code, address, description, rules, facilities[], status}` |
+| `owner/properties/delete` | POST | owner | `{id}` |
+| `owner/photos/upload` | POST | owner | `{kos_id, key}` from `uploads/presign` |
+| `owner/photos/delete` / `reorder` | POST | owner | `{id}` / `{kos_id, ids[]}` |
+| `owner/rooms/save` / `delete` | POST | owner | Room types |
+| `owner/bank` | POST | owner | Bank account → user |
+| `owner/withdrawals/list` | GET | owner | Balance + history + `min_withdrawal` |
+| `owner/withdrawals/request` | POST | owner | `{amount}` |
+| `admin/stats` | GET | admin | |
+| `admin/users/list`, `toggle` | GET/POST | admin | |
+| `admin/properties/list`, `status` | GET/POST | admin | Suspend/activate kos |
+| `admin/withdrawals/list`, `process` | GET/POST | admin | `{id, action: 'paid' \| 'rejected', transfer_ref?, admin_note?}` |
+| `admin/facilities/save`, `delete` | POST | admin | |
+| `admin/settings/save` | POST | admin | Fee %, payment window, min withdrawal |
 
-Quick test from the host:
+## Calling the API
 
 ```bash
-curl -s 'http://localhost:8080/api/properties/search.php?city=Jakarta%20Selatan&limit=2'
+# Public
+curl -s 'http://localhost:8080/api/properties/search?city=Jakarta%20Selatan&limit=2'
+
+# Signed in
+TOKEN=$(curl -s -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"pemilik@kost.local","password":"password123"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
+curl -s localhost:8080/api/owner/stats -H "Authorization: Bearer $TOKEN"
 ```
 
-Session-authenticated calls are easiest from the browser console on http://localhost:5173 using `fetch` with `X-Requested-With: fetch`.
+## Scripts
+
+| Command (in `backend/`) | What it does |
+| --- | --- |
+| `npm run dev` | Local server with reload (`node --watch src/server.ts`) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | vitest unit tests in `test/` (dates, pricing, validation, tokens, DOKU signature) |
+| `npm run build` | Bundles `src/lambda.ts` into `dist/lambda.mjs` with esbuild |
+| `npm run seed` | Creates the admin and, in demo mode, demo data (safe to rerun) |

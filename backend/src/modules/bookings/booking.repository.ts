@@ -1,0 +1,167 @@
+import { execute, query, queryNumber, queryOne, queryValue } from '#/db/query.ts'
+import type { SqlValue } from '#/db/query.ts'
+import type { Booking, BookingDetailRow, BookingListFilters, NewBooking } from './booking.types.ts'
+
+const BOOKING_SELECT = `
+  SELECT b.*, k.name AS kos_name, k.city AS kos_city, k.address AS kos_address, k.owner_id,
+    r.name AS room_name, s.name AS seeker_name, s.email AS seeker_email, s.phone AS seeker_phone,
+    o.name AS owner_name, o.phone AS owner_phone,
+    (SELECT p.path FROM kos_photos p WHERE p.kos_id = k.id ORDER BY p.sort_order, p.id LIMIT 1) AS cover,
+    (SELECT rv.id FROM reviews rv WHERE rv.booking_id = b.id) AS review_id
+  FROM bookings b
+  JOIN kos k ON k.id = b.kos_id
+  JOIN room_types r ON r.id = b.room_type_id
+  JOIN users s ON s.id = b.seeker_id
+  JOIN users o ON o.id = k.owner_id`
+
+export const bookingRepository = {
+  findDetailedById(id: number): Promise<BookingDetailRow | null> {
+    return queryOne<BookingDetailRow>(`${BOOKING_SELECT} WHERE b.id = ?`, [id])
+  },
+
+  list(filters: BookingListFilters): Promise<BookingDetailRow[]> {
+    const where: string[] = []
+    const params: SqlValue[] = []
+
+    if (filters.seekerId) {
+      where.push('b.seeker_id = ?')
+      params.push(filters.seekerId)
+    }
+    if (filters.ownerId) {
+      where.push('k.owner_id = ?')
+      params.push(filters.ownerId)
+    }
+    if (filters.status) {
+      where.push('b.status = ?')
+      params.push(filters.status)
+    }
+    if (filters.kosId) {
+      where.push('b.kos_id = ?')
+      params.push(filters.kosId)
+    }
+    if (filters.search !== '') {
+      const term = `%${filters.search}%`
+      where.push('(b.code LIKE ? OR k.name LIKE ? OR s.name LIKE ?)')
+      params.push(term, term, term)
+    }
+
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+    return query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY b.created_at DESC LIMIT 200`, params)
+  },
+
+  /** Locks a booking row until the current transaction ends. */
+  lockById(id: number): Promise<Booking | null> {
+    return queryOne<Booking>('SELECT * FROM bookings WHERE id = ? FOR UPDATE', [id])
+  },
+
+  /** Bookings whose payment deadline has passed (optionally only one booking). */
+  async findOverdueIds(bookingId: number | null): Promise<number[]> {
+    let sql = "SELECT id FROM bookings WHERE status = 'awaiting_payment' AND payment_due_at < NOW()"
+    const params: SqlValue[] = []
+    if (bookingId) {
+      sql += ' AND id = ?'
+      params.push(bookingId)
+    }
+    const rows = await query<{ id: number }>(sql, params)
+    return rows.map((row) => row.id)
+  },
+
+  async hasActiveRequest(seekerId: number, kosId: number): Promise<boolean> {
+    const id = await queryValue(
+      "SELECT id FROM bookings WHERE seeker_id = ? AND kos_id = ? AND status IN ('pending','awaiting_payment')",
+      [seekerId, kosId],
+    )
+    return id !== null
+  },
+
+  async create(booking: NewBooking): Promise<number> {
+    const result = await execute(
+      `INSERT INTO bookings (code, seeker_id, kos_id, room_type_id, start_date, months, end_date,
+         price_monthly, subtotal, fee_percent, platform_fee, total, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        booking.code,
+        booking.seekerId,
+        booking.kosId,
+        booking.roomTypeId,
+        booking.startDate,
+        booking.months,
+        booking.endDate,
+        booking.priceMonthly,
+        booking.subtotal,
+        booking.feePercent,
+        booking.platformFee,
+        booking.total,
+        booking.note,
+      ],
+    )
+    return result.insertId
+  },
+
+  async approve(id: number, paymentWindowHours: number): Promise<void> {
+    await execute(
+      `UPDATE bookings
+       SET status = 'awaiting_payment', approved_at = NOW(), payment_due_at = NOW() + INTERVAL ? HOUR
+       WHERE id = ?`,
+      [paymentWindowHours, id],
+    )
+  },
+
+  /** Returns the number of changed rows (0 when the booking was not pending). */
+  async reject(id: number, reason: string): Promise<number> {
+    const result = await execute("UPDATE bookings SET status = 'rejected', reject_reason = ? WHERE id = ? AND status = 'pending'", [
+      reason,
+      id,
+    ])
+    return result.affectedRows
+  },
+
+  /** Returns the number of changed rows (0 when the booking could no longer be cancelled). */
+  async cancel(id: number): Promise<number> {
+    const result = await execute("UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status IN ('pending','awaiting_payment')", [id])
+    return result.affectedRows
+  },
+
+  async expire(id: number): Promise<void> {
+    await execute("UPDATE bookings SET status = 'expired' WHERE id = ? AND status = 'awaiting_payment'", [id])
+  },
+
+  async markPaid(id: number): Promise<void> {
+    await execute("UPDATE bookings SET status = 'paid', paid_at = NOW() WHERE id = ?", [id])
+  },
+
+  countPaid(): Promise<number> {
+    return queryNumber("SELECT COUNT(*) FROM bookings WHERE status = 'paid'")
+  },
+
+  sumPaidTotal(): Promise<number> {
+    return queryNumber("SELECT COALESCE(SUM(total), 0) FROM bookings WHERE status = 'paid'")
+  },
+
+  sumPaidPlatformFee(): Promise<number> {
+    return queryNumber("SELECT COALESCE(SUM(platform_fee), 0) FROM bookings WHERE status = 'paid'")
+  },
+
+  /** Rent the owner has earned from paid bookings (the platform fee is paid on top by the seeker). */
+  sumOwnerEarnings(ownerId: number): Promise<number> {
+    return queryNumber(
+      "SELECT COALESCE(SUM(b.subtotal), 0) FROM bookings b JOIN kos k ON k.id = b.kos_id WHERE k.owner_id = ? AND b.status = 'paid'",
+      [ownerId],
+    )
+  },
+
+  /** Units the owner currently has rented out (paid and running today). */
+  countOwnerOccupiedUnits(ownerId: number): Promise<number> {
+    return queryNumber(
+      `SELECT COUNT(*) FROM bookings b JOIN kos k ON k.id = b.kos_id
+       WHERE k.owner_id = ? AND b.status = 'paid' AND b.start_date <= CURDATE() AND b.end_date > CURDATE()`,
+      [ownerId],
+    )
+  },
+
+  countOwnerPending(ownerId: number): Promise<number> {
+    return queryNumber("SELECT COUNT(*) FROM bookings b JOIN kos k ON k.id = b.kos_id WHERE k.owner_id = ? AND b.status = 'pending'", [
+      ownerId,
+    ])
+  },
+}

@@ -28,7 +28,7 @@ function FavoriteButton({ kos }) {
     e.stopPropagation()
     if (!user) return openAuth('login')
     try {
-      setOn((await post('favorites/toggle.php', { kos_id: kos.id })).is_favorite)
+      setOn((await post('favorites/toggle', { kos_id: kos.id })).is_favorite)
     } catch (err) {
       toast(err.message, 'error')
     }

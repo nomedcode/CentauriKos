@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { api, post } from './api'
+import { api, post, setToken } from './api'
 import { PageSkeleton } from './components/Skeletons'
 
 const AuthContext = createContext(null)
@@ -13,22 +13,24 @@ export function AuthProvider({ children }) {
   const closeAuth = () => setDialog(null)
 
   useEffect(() => {
-    api('auth/me.php').then(setUser).catch(() => setUser(null))
-    api('config.php').then(setConfig).catch(() => {})
+    api('auth/me')
+      .then((u) => {
+        if (!u) setToken(null)
+        setUser(u)
+      })
+      .catch(() => setUser(null))
+    api('config').then(setConfig).catch(() => {})
   }, [])
 
-  const login = async (email, password) => {
-    const u = await post('auth/login.php', { email, password })
-    setUser(u)
-    return u
+  const signIn = ({ user, token }) => {
+    setToken(token)
+    setUser(user)
+    return user
   }
-  const register = async (form) => {
-    const u = await post('auth/register.php', form)
-    setUser(u)
-    return u
-  }
+  const login = async (email, password) => signIn(await post('auth/login', { email, password }))
+  const register = async (form) => signIn(await post('auth/register', form))
   const logout = async () => {
-    await post('auth/logout.php')
+    setToken(null)
     setUser(null)
   }
 

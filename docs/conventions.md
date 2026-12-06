@@ -4,14 +4,14 @@
 
 - **Don't overengineer the code** (the features can be rich). Prefer a few direct lines over a helper, a helper over a framework, and no new dependencies unless clearly needed.
 - **Minimal comments.** Name things well instead.
-- Backend: one endpoint per file, procedural helpers in `backend/src/`, prepared statements only, ownership checks on every owner/seeker query. See [backend.md](backend.md).
+- Backend: routes → controller → service → repository per domain module, raw SQL with placeholders only in repositories, ownership checks on every owner/seeker query, `#/` imports. See [backend.md](backend.md).
 - Frontend: function components and hooks, MUI `sx`, data through `useApi`/`post`. See [frontend.md](frontend.md).
 - All user-facing text, including backend error messages, is **Bahasa Indonesia**. Money is shown with `rupiah()` (`Rp1.500.000`). Percentages use `percent()` (`2,5%`).
 - Never hardcode the platform fee, payment window or minimum withdrawal. Read them from settings/config.
 
 ## Schema changes
 
-Edit `backend/database/schema.sql`, apply the matching `ALTER` to your running database, and write the `ALTER` in the commit message or PR so others can apply it. See [setup.md](setup.md#database).
+Edit `backend/database/schema.sql`, update the row interfaces in the affected `*.types.ts`/repository files, apply the matching `ALTER` to your running database, and write the `ALTER` in the commit message or PR so others can apply it. See [setup.md](setup.md#database).
 
 ## Git
 
@@ -30,11 +30,12 @@ Edit `backend/database/schema.sql`, apply the matching `ALTER` to your running d
 
 ## Verifying changes
 
-1. `cd frontend && npm run build` passes.
-2. Exercise changed endpoints with `curl` or from the browser console (remember `X-Requested-With: fetch` on POST).
-3. Click through the affected pages as each relevant role with the demo accounts ([setup.md](setup.md#accounts)).
-4. For UI changes, check desktop and a narrow (≈390px) viewport.
-5. Clean up any test rows, users or uploads you created.
+1. `cd backend && npm run typecheck && npm test && npm run build` passes.
+2. `cd frontend && npm run build` passes.
+3. Exercise changed endpoints with `curl` (see [backend.md](backend.md#calling-the-api)) or from the browser console (send `Authorization: Bearer ${localStorage.token}`).
+4. Click through the affected pages as each relevant role with the demo accounts ([setup.md](setup.md#accounts)).
+5. For UI changes, check desktop and a narrow (≈390px) viewport.
+6. Clean up any test rows, users or uploads you created.
 
 ### Headless browser checks (agents and CI-like scripts)
 
@@ -48,7 +49,7 @@ Chrome's DevTools protocol works well for scripted checks without extra dependen
 
 For signed-in pages, start Chrome with `--remote-debugging-port=<port>` and drive it from a Node script over the WebSocket:
 
-1. Navigate to the app and run `fetch('/api/auth/login.php', {method:'POST', headers:{'X-Requested-With':'fetch','Content-Type':'application/json'}, body: JSON.stringify({email, password})})` in the page.
+1. Navigate to the app and run `fetch('/api/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, password})}).then(r => r.json()).then(d => localStorage.setItem('token', d.token))` in the page.
 2. Navigate to the target route.
 3. Use `Page.captureScreenshot`.
 

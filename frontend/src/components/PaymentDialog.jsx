@@ -35,7 +35,7 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
     setError('')
     setPaid(false)
     paidRef.current = false
-    post('payments/create.php', { booking_id: booking.id })
+    post('payments/create', { booking_id: booking.id })
       .then(async (p) => {
         setPayment(p)
         if (p.qr_content) setImage(await QRCode.toDataURL(p.qr_content, { width: 640, margin: 2 }))
@@ -46,7 +46,7 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
   const check = async () => {
     if (paidRef.current) return
     try {
-      const res = await post('payments/reconcile.php', { booking_id: booking.id })
+      const res = await post('payments/reconcile', { booking_id: booking.id })
       if (res.payment) setPayment((p) => ({ ...p, ...res.payment, qr_content: p?.qr_content }))
       if (res.booking_status === 'paid') {
         paidRef.current = true
@@ -74,7 +74,7 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
 
   const demoPay = async () => {
     try {
-      await post('payments/demo-pay.php', { booking_id: booking.id })
+      await post('payments/demo-pay', { booking_id: booking.id })
       await check()
     } catch (e) {
       setError(e.message)

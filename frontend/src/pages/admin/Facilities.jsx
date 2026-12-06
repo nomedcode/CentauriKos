@@ -9,12 +9,12 @@ import { SkeletonRows } from '../../components/Skeletons'
 
 export default function Facilities() {
   const toast = useToast()
-  const { data, loading, error, reload } = useApi('facilities.php')
+  const { data, loading, error, reload } = useApi('facilities')
   const [form, setForm] = useState(null)
 
   const save = async () => {
     try {
-      await post('admin/facilities/save.php', form)
+      await post('admin/facilities/save', form)
       toast('Fasilitas disimpan')
       setForm(null)
       reload()
@@ -25,7 +25,7 @@ export default function Facilities() {
 
   const remove = async (f) => {
     if (!window.confirm(`Hapus fasilitas ${f.name}? Fasilitas ini juga akan dihapus dari semua kos.`)) return
-    await post('admin/facilities/delete.php', { id: f.id }).catch((e) => toast(e.message, 'error'))
+    await post('admin/facilities/delete', { id: f.id }).catch((e) => toast(e.message, 'error'))
     reload()
   }
 

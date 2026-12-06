@@ -18,7 +18,7 @@ function ReviewForm({ booking, onDone }) {
   const [comment, setComment] = useState('')
   const submit = async () => {
     try {
-      await post('reviews/create.php', { booking_id: booking.id, rating, comment })
+      await post('reviews/create', { booking_id: booking.id, rating, comment })
       toast('Terima kasih atas ulasannya')
       onDone()
     } catch (e) {
@@ -60,7 +60,7 @@ export default function BookingDetail() {
   const { id } = useParams()
   const { user, config } = useAuth()
   const toast = useToast()
-  const { data: b, loading, error, reload } = useApi('bookings/detail.php', { id })
+  const { data: b, loading, error, reload } = useApi('bookings/detail', { id })
   const [paying, setPaying] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -164,7 +164,7 @@ export default function BookingDetail() {
 
         {isSeeker && ['pending', 'awaiting_payment'].includes(b.status) && (
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-            <Button color="error" onClick={() => window.confirm('Batalkan booking ini?') && action('bookings/cancel.php', {}, 'Booking dibatalkan')}>Batalkan</Button>
+            <Button color="error" onClick={() => window.confirm('Batalkan booking ini?') && action('bookings/cancel', {}, 'Booking dibatalkan')}>Batalkan</Button>
             {b.status === 'awaiting_payment' && (
               <Button variant="contained" onClick={() => setPaying(true)} disabled={!config.payments_enabled}>Bayar {rupiah(b.total)}</Button>
             )}
@@ -174,7 +174,7 @@ export default function BookingDetail() {
         {isOwner && b.status === 'pending' && (
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
             <Button color="error" onClick={() => setRejecting(true)}>Tolak</Button>
-            <Button variant="contained" onClick={() => action('bookings/approve.php', {}, 'Pengajuan disetujui')}>Setujui</Button>
+            <Button variant="contained" onClick={() => action('bookings/approve', {}, 'Pengajuan disetujui')}>Setujui</Button>
           </Stack>
         )}
 
@@ -198,7 +198,7 @@ export default function BookingDetail() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setRejecting(false)}>Batal</Button>
-          <Button color="error" variant="contained" onClick={() => action('bookings/reject.php', { reason }, 'Pengajuan ditolak')}>Tolak</Button>
+          <Button color="error" variant="contained" onClick={() => action('bookings/reject', { reason }, 'Pengajuan ditolak')}>Tolak</Button>
         </DialogActions>
       </Dialog>
     </Container>

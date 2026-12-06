@@ -8,7 +8,7 @@ import { SkeletonRows } from '../../components/Skeletons'
 export default function Withdrawals() {
   const toast = useToast()
   const [status, setStatus] = useState('requested')
-  const { data, loading, error, reload } = useApi('admin/withdrawals/list.php', { status })
+  const { data, loading, error, reload } = useApi('admin/withdrawals/list', { status })
   const [dialog, setDialog] = useState(null)
   const [form, setForm] = useState({ transfer_ref: '', admin_note: '' })
 
@@ -19,7 +19,7 @@ export default function Withdrawals() {
 
   const submit = async () => {
     try {
-      await post('admin/withdrawals/process.php', { id: dialog.w.id, action: dialog.action, ...form })
+      await post('admin/withdrawals/process', { id: dialog.w.id, action: dialog.action, ...form })
       toast(dialog.action === 'paid' ? 'Penarikan ditandai sudah ditransfer' : 'Penarikan ditolak')
       setDialog(null)
       reload()

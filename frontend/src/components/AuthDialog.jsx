@@ -193,7 +193,7 @@ function ChipGroup({ label, options, value, onChange }) {
 function SeekerWelcome({ user, onFinish }) {
   const [cities, setCities] = useState([])
   const [pref, setPref] = useState({ city: '', type: '', max_price: '' })
-  useEffect(() => { api('properties/cities.php').then(setCities).catch(() => {}) }, [])
+  useEffect(() => { api('properties/cities').then(setCities).catch(() => {}) }, [])
   const query = new URLSearchParams(Object.entries(pref).filter(([, v]) => v)).toString()
 
   return (

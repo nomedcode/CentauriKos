@@ -24,11 +24,13 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 3306
+      UPLOADS_DIR: /app/uploads
     volumes:
-      - ./backend:/var/www/html
-      - uploads:/var/www/html/public/uploads
+      - ./backend:/app
+      - /app/node_modules
+      - uploads:/app/uploads
     ports:
-      - "8080:80"
+      - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -36,7 +38,7 @@ services:
   frontend:
     build: ./frontend
     environment:
-      API_PROXY: http://backend
+      API_PROXY: http://backend:8080
     volumes:
       - ./frontend:/app
       - /app/node_modules

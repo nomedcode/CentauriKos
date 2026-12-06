@@ -1,26 +1,43 @@
 import { useCallback, useEffect, useState } from 'react'
 
+const TOKEN_KEY = 'token'
+
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const setToken = (token) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY))
+
 export async function api(path, { method = 'GET', body, params } = {}) {
   let url = '/api/' + path
   if (params) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))
     if (qs.toString()) url += '?' + qs
   }
-  const headers = { 'X-Requested-With': 'fetch' }
-  let payload
-  if (body instanceof FormData) {
-    payload = body
-  } else if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
-    payload = JSON.stringify(body)
-  }
-  const res = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' })
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   const data = await res.json().catch(() => null)
+  if (res.status === 401 && token) setToken(null)
   if (!res.ok) throw new Error(data?.error || 'Terjadi kesalahan, coba lagi')
   return data
 }
 
 export const post = (path, body = {}) => api(path, { method: 'POST', body })
+
+// Uploads an image straight to storage (S3 presigned POST, or the dev server) and returns its key.
+// purpose: 'avatar' or 'kos_photo' (needs extra.kos_id).
+export async function uploadImage(file, purpose, extra = {}) {
+  const target = await post('uploads/presign', { purpose, content_type: file.type, size: file.size, ...extra })
+  const form = new FormData()
+  Object.entries(target.fields).forEach(([key, value]) => form.append(key, value))
+  form.append('file', file)
+  const res = await fetch(target.url, { method: 'POST', body: form })
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new Error(data?.error || 'Gagal mengunggah foto')
+  }
+  return target.key
+}
 
 export function useApi(path, params) {
   const [data, setData] = useState(null)

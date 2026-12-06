@@ -1,0 +1,128 @@
+import { execute, query, queryOne, queryValue } from '#/db/query.ts'
+import type { SqlValue } from '#/db/query.ts'
+import type { Role, User } from './user.types.ts'
+
+export interface NewUser {
+  role: Role
+  name: string
+  email: string
+  phone: string | null
+  passwordHash: string
+}
+
+export interface BankAccount {
+  bankName: string
+  bankAccountNo: string
+  bankAccountName: string
+}
+
+export interface AdminUserFilters {
+  role: Role | null
+  search: string
+}
+
+export interface AdminUserListItem {
+  id: number
+  role: Role
+  name: string
+  email: string
+  phone: string | null
+  avatar: string | null
+  is_active: number
+  created_at: string
+}
+
+export const userRepository = {
+  findById(id: number): Promise<User | null> {
+    return queryOne<User>('SELECT * FROM users WHERE id = ?', [id])
+  },
+
+  findActiveById(id: number): Promise<User | null> {
+    return queryOne<User>('SELECT * FROM users WHERE id = ? AND is_active = 1', [id])
+  },
+
+  findByEmail(email: string): Promise<User | null> {
+    return queryOne<User>('SELECT * FROM users WHERE email = ?', [email])
+  },
+
+  async emailExists(email: string): Promise<boolean> {
+    return (await queryValue('SELECT id FROM users WHERE email = ?', [email])) !== null
+  },
+
+  async avatarInUse(path: string): Promise<boolean> {
+    return (await queryValue('SELECT id FROM users WHERE avatar = ? LIMIT 1', [path])) !== null
+  },
+
+  async hasAdmin(): Promise<boolean> {
+    return (await queryValue("SELECT id FROM users WHERE role = 'admin' LIMIT 1")) !== null
+  },
+
+  async create(user: NewUser): Promise<number> {
+    const result = await execute('INSERT INTO users (role, name, email, phone, password_hash) VALUES (?, ?, ?, ?, ?)', [
+      user.role,
+      user.name,
+      user.email,
+      user.phone,
+      user.passwordHash,
+    ])
+    return result.insertId
+  },
+
+  async updateProfile(id: number, name: string, phone: string): Promise<void> {
+    await execute('UPDATE users SET name = ?, phone = ? WHERE id = ?', [name, phone, id])
+  },
+
+  async updatePassword(id: number, passwordHash: string): Promise<void> {
+    await execute('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, id])
+  },
+
+  async updateAvatar(id: number, avatar: string): Promise<void> {
+    await execute('UPDATE users SET avatar = ? WHERE id = ?', [avatar, id])
+  },
+
+  async updateBankAccount(id: number, bank: BankAccount): Promise<void> {
+    await execute('UPDATE users SET bank_name = ?, bank_account_no = ?, bank_account_name = ? WHERE id = ?', [
+      bank.bankName,
+      bank.bankAccountNo,
+      bank.bankAccountName,
+      id,
+    ])
+  },
+
+  /** Locks the user row until the current transaction ends. */
+  async lockById(id: number): Promise<void> {
+    await query('SELECT id FROM users WHERE id = ? FOR UPDATE', [id])
+  },
+
+  listForAdmin(filters: AdminUserFilters): Promise<AdminUserListItem[]> {
+    const where = ['1 = 1']
+    const params: SqlValue[] = []
+
+    if (filters.role) {
+      where.push('role = ?')
+      params.push(filters.role)
+    }
+    if (filters.search !== '') {
+      where.push('(name LIKE ? OR email LIKE ?)')
+      params.push(`%${filters.search}%`, `%${filters.search}%`)
+    }
+
+    return query<AdminUserListItem>(
+      `SELECT id, role, name, email, phone, avatar, is_active, created_at
+       FROM users
+       WHERE ${where.join(' AND ')}
+       ORDER BY created_at DESC
+       LIMIT 500`,
+      params,
+    )
+  },
+
+  async toggleActive(id: number): Promise<boolean> {
+    await execute('UPDATE users SET is_active = 1 - is_active WHERE id = ?', [id])
+    return Boolean(await queryValue('SELECT is_active FROM users WHERE id = ?', [id]))
+  },
+
+  async countByRole(role: Role): Promise<number> {
+    return Number(await queryValue('SELECT COUNT(*) FROM users WHERE role = ?', [role]))
+  },
+}

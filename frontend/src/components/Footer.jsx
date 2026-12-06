@@ -24,7 +24,7 @@ function Subscribe() {
     e.preventDefault()
     setLoading(true)
     try {
-      await post('newsletter/subscribe.php', { email })
+      await post('newsletter/subscribe', { email })
       setEmail('')
       toast('Terima kasih! Kabar kos terbaru akan kami kirim ke emailmu.')
     } catch (err) {
@@ -50,7 +50,7 @@ function FooterLink({ to, children }) {
 }
 
 export default function Footer() {
-  const { data: cities } = useApi('properties/cities.php')
+  const { data: cities } = useApi('properties/cities')
   const columns = [COLUMNS[0], ['Kota', (cities || []).map((c) => [`/search?city=${encodeURIComponent(c.city)}`, c.city])], ...COLUMNS.slice(1)]
   return (
     <Box component="footer" sx={{ bgcolor: '#111', color: '#fff' }}>

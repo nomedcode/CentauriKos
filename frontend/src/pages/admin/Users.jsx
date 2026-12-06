@@ -10,11 +10,11 @@ const ROLES = { seeker: 'Pencari', owner: 'Pemilik', admin: 'Admin' }
 export default function Users() {
   const toast = useToast()
   const [filters, setFilters] = useState({ role: '', q: '' })
-  const { data, loading, error, reload } = useApi('admin/users/list.php', filters)
+  const { data, loading, error, reload } = useApi('admin/users/list', filters)
 
   const toggle = async (u) => {
     try {
-      await post('admin/users/toggle.php', { id: u.id })
+      await post('admin/users/toggle', { id: u.id })
       toast(u.is_active ? 'Akun dinonaktifkan' : 'Akun diaktifkan')
       reload()
     } catch (e) {

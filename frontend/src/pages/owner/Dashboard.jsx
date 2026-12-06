@@ -7,7 +7,7 @@ import { StatGridSkeleton } from '../../components/Skeletons'
 
 export default function OwnerDashboard() {
   const { user } = useAuth()
-  const { data, loading, error } = useApi('owner/stats.php')
+  const { data, loading, error } = useApi('owner/stats')
   return (
     <Container sx={{ py: 4 }}>
       <PageTitle title={`Halo, ${user.name}`} subtitle="Ringkasan usaha kos Anda" action={<Button variant="contained" component={RouterLink} to="/owner/properties/new">Tambah Kos</Button>} />

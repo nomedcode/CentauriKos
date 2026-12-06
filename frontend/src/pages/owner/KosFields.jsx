@@ -79,7 +79,7 @@ function useRegions(parent, root = false) {
     if (regionCache.has(key)) return setList(regionCache.get(key))
     let cancelled = false
     setList(null)
-    api('regions.php', { params: root ? {} : { parent } })
+    api('regions', { params: root ? {} : { parent } })
       .then((data) => { regionCache.set(key, data); if (!cancelled) setList(data) })
       .catch(() => !cancelled && setList([]))
     return () => { cancelled = true }
@@ -165,7 +165,7 @@ export function LocationFields({ form, update, errors = {} }) {
 }
 
 export function FacilityFields({ form, update }) {
-  const { data: facilities } = useApi('facilities.php')
+  const { data: facilities } = useApi('facilities')
   const toggle = (id) => update('facilities', form.facilities.includes(id) ? form.facilities.filter((x) => x !== id) : [...form.facilities, id])
   return (
     <Box>

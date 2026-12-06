@@ -23,14 +23,14 @@ function BookingDialog({ room, onClose }) {
 
   useEffect(() => {
     if (!room) return
-    api('bookings/quote.php', { params: { room_type_id: room.id, months: form.months, start_date: form.start_date } }).then(setQuote).catch(() => setQuote(null))
+    api('bookings/quote', { params: { room_type_id: room.id, months: form.months, start_date: form.start_date } }).then(setQuote).catch(() => setQuote(null))
   }, [room, form.months, form.start_date])
 
   const submit = async () => {
     setSaving(true)
     setError('')
     try {
-      const b = await post('bookings/create.php', { ...form, room_type_id: room.id })
+      const b = await post('bookings/create', { ...form, room_type_id: room.id })
       navigate(`/bookings/${b.id}`)
     } catch (e) {
       setError(e.message)
@@ -134,7 +134,7 @@ export default function KosDetail() {
   const { id } = useParams()
   const { user, openAuth } = useAuth()
   const toast = useToast()
-  const { data: kos, setData, loading, error } = useApi('properties/detail.php', { id })
+  const { data: kos, setData, loading, error } = useApi('properties/detail', { id })
   const [photo, setPhoto] = useState(0)
   const [bookRoom, setBookRoom] = useState(null)
 
@@ -144,7 +144,7 @@ export default function KosDetail() {
   const toggleFavorite = async () => {
     if (!user) return openAuth('login')
     try {
-      const res = await post('favorites/toggle.php', { kos_id: kos.id })
+      const res = await post('favorites/toggle', { kos_id: kos.id })
       setData({ ...kos, is_favorite: res.is_favorite })
       toast(res.is_favorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit')
     } catch (e) {

@@ -115,7 +115,7 @@ const ROW_SX = {
 }
 
 function KosRow({ title, subtitle, params, onlyRated }) {
-  const { data, loading } = useApi('properties/search.php', { ...params, limit: 12 })
+  const { data, loading } = useApi('properties/search', { ...params, limit: 12 })
   const ref = useRef(null)
   const scroll = (dir) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' })
   const items = (data?.items || []).filter((k) => !onlyRated || k.rating)
@@ -175,8 +175,8 @@ function Cities({ cities }) {
 }
 
 export default function Home() {
-  const { data: cities } = useApi('properties/cities.php')
-  const { data: facilities } = useApi('facilities.php')
+  const { data: cities } = useApi('properties/cities')
+  const { data: facilities } = useApi('facilities')
 
   return (
     <Box sx={{ bgcolor: 'background.paper' }}>

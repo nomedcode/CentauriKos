@@ -4,7 +4,7 @@ import { ErrorBox, gridCols, PageTitle, StatCard } from '../../components/Common
 import { StatGridSkeleton } from '../../components/Skeletons'
 
 export default function AdminDashboard() {
-  const { data, loading, error } = useApi('admin/stats.php')
+  const { data, loading, error } = useApi('admin/stats')
   return (
     <Container sx={{ py: 4 }}>
       <PageTitle title="Dashboard Admin" />

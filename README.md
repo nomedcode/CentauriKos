@@ -1,14 +1,14 @@
 # CentauriKos
 ![Beranda Centauri Kos](docs/screenshots/home.png)
 
-Marketplace kos: Pemilik Kos, Pencari Kos, Admin Web. PHP 8.5 (tanpa framework, PDO) + MySQL 8.4 + React/Vite (MUI).
+Marketplace kos: Pemilik Kos, Pencari Kos, Admin Web. Backend TypeScript (Node 26 + Hono, deploy ke AWS Lambda) + MySQL 8.4 / Aurora + React/Vite (MUI).
 
 Dokumentasi developer: [docs/](docs/README.md)
 
 ## Menjalankan
 
 ```bash
-cp .env.example .env
+cp .env.example .env    # isi JWT_SECRET (openssl rand -hex 32)
 docker compose up -d --build
 ```
 
@@ -28,11 +28,13 @@ Isi variabel `DOKU_*` di `.env`. Selama belum diisi dan `DEMO_MODE=1`, QR yang t
 
 Alur: pencari mengajukan sewa → pemilik menyetujui → pencari membayar total (sewa + platform fee) via QRIS dalam batas waktu → saldo pemilik bertambah sebesar biaya sewa → pemilik mengajukan penarikan → admin transfer manual dan menandai selesai.
 
-Status pembayaran dicek lewat polling (`payments/reconcile.php`) dan notifikasi DOKU ke `/api/payments/doku-notify.php` (atur `DOKU_NOTIFICATION_URL` ke URL publik).
+Status pembayaran dicek lewat polling (`payments/reconcile`) dan notifikasi DOKU ke `/api/payments/doku-notify` (atur `DOKU_NOTIFICATION_URL` ke URL publik).
 
 ## Struktur
 
-- `backend/public/api/**.php` — satu file per endpoint
-- `backend/src/` — helper (db, auth/session, booking, doku, payment)
+- `backend/src/modules/` — satu folder per domain (routes → controller → service → repository)
+- `backend/src/helpers/`, `backend/src/db/` — helper bersama (validasi, tanggal, query, transaksi)
 - `backend/database/schema.sql` — skema + data awal (dijalankan saat volume MySQL pertama kali dibuat)
 - `frontend/src/` — React app
+
+Deploy backend ke AWS Lambda + Aurora + S3: [docs/deployment.md](docs/deployment.md)

@@ -33,10 +33,11 @@ Defined in `src/App.jsx`. Every page renders between the global `Navbar` and `Fo
 ```js
 import { api, post, useApi } from '../api'
 
-const { data, error, reload } = useApi('owner/withdrawals/list.php')    // GET on mount; data is null while loading
-const { data } = useApi('properties/search.php', { city, page })          // re-fetches when params change
-await post('owner/rooms/save.php', { kos_id, name })                       // throws Error(backendMessage)
-await api('auth/avatar.php', { method: 'POST', body: formData })           // multipart
+const { data, error, reload } = useApi('owner/withdrawals/list')    // GET on mount; data is null while loading
+const { data } = useApi('properties/search', { city, page })          // re-fetches when params change
+await post('owner/rooms/save', { kos_id, name })                       // throws Error(backendMessage)
+const key = await uploadImage(file, 'avatar')                          // presigned upload, then:
+await post('auth/avatar', { key })
 ```
 
 The pattern for mutations:
@@ -52,7 +53,8 @@ Formatters in `api.js`: `rupiah`, `shortRupiah`, `percent`, `formatDate`, `forma
 `useAuth()` returns `{ user, setUser, config, login, register, logout, openAuth, closeAuth, dialog }`.
 
 - `user`: `undefined` while loading, `null` for guests, otherwise the user object.
-- `config`: from `config.php`, e.g. `config.platform_fee_percent`.
+- The login token lives in `localStorage` (`token`). `api()` sends it as `Authorization: Bearer ...` and removes it on a 401. `login`/`register` store it and `logout` deletes it (there is no logout request).
+- `config`: from `config`, e.g. `config.platform_fee_percent`.
 - `openAuth('login' | 'register', { role, from, required })` opens `AuthDialog`. Registration is 3 steps: role → account → preferences (seeker) or checklist (owner).
 - Protect routes with `role(['owner'], <Page />)` in `App.jsx`. `role(null, ...)` means any signed-in user.
 

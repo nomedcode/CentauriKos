@@ -5,7 +5,7 @@ import { Empty, ErrorBox, kosGrid, PageTitle } from '../../components/Common'
 import { KosGridSkeleton } from '../../components/Skeletons'
 
 export default function Favorites() {
-  const { data, loading, error } = useApi('favorites/list.php')
+  const { data, loading, error } = useApi('favorites/list')
   return (
     <Container sx={{ py: 4 }}>
       <PageTitle title="Kos Favorit" />

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Box, Button, Container, Paper, Stack, TextField, Typography } from '@mui/material'
 import PhotoCameraOutlined from '@mui/icons-material/PhotoCameraOutlined'
-import { post } from '../api'
+import { post, uploadImage } from '../api'
 import { useAuth } from '../auth'
 import { useToast } from '../components/Toast'
 import { PageTitle, UserAvatar } from '../components/Common'
@@ -16,7 +16,7 @@ export default function Profile() {
   const submit = async (e) => {
     e.preventDefault()
     try {
-      setUser(await post('auth/profile.php', form))
+      setUser(await post('auth/profile', form))
       setForm({ ...form, current_password: '', new_password: '' })
       toast('Profil disimpan')
     } catch (err) {
@@ -28,11 +28,10 @@ export default function Profile() {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
-    const body = new FormData()
-    body.append('photo', file)
     setUploading(true)
     try {
-      setUser(await post('auth/avatar.php', body))
+      const key = await uploadImage(file, 'avatar')
+      setUser(await post('auth/avatar', { key }))
       toast('Foto profil diperbarui')
     } catch (err) {
       toast(err.message, 'error')

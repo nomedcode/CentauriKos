@@ -10,12 +10,12 @@ const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default']
 
 export default function KosList() {
   const toast = useToast()
-  const { data, loading, error, reload } = useApi('owner/properties/list.php')
+  const { data, loading, error, reload } = useApi('owner/properties/list')
 
   const remove = async (k) => {
     if (!window.confirm(`Hapus ${k.name}?`)) return
     try {
-      await post('owner/properties/delete.php', { id: k.id })
+      await post('owner/properties/delete', { id: k.id })
       toast('Kos dihapus')
       reload()
     } catch (e) {

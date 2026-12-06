@@ -18,8 +18,8 @@ export default function Search() {
   const filters = Object.fromEntries(params)
   delete filters.page
   const key = new URLSearchParams(filters).toString()
-  const { data: cities } = useApi('properties/cities.php')
-  const { data: facilities } = useApi('facilities.php')
+  const { data: cities } = useApi('properties/cities')
+  const { data: facilities } = useApi('facilities')
   const [cursor, setCursor] = useState({ key, page: 1 })
   const page = cursor.key === key ? cursor.page : 1
   const [result, setResult] = useState({ key: null, items: [], total: 0, pages: 0 })
@@ -32,7 +32,7 @@ export default function Search() {
     let cancelled = false
     setLoading(true)
     setError('')
-    api('properties/search.php', { params: { ...Object.fromEntries(new URLSearchParams(key)), page, limit: PAGE_SIZE } })
+    api('properties/search', { params: { ...Object.fromEntries(new URLSearchParams(key)), page, limit: PAGE_SIZE } })
       .then((d) => {
         if (cancelled) return
         setResult((prev) => ({ key, items: page === 1 ? d.items : [...prev.items, ...d.items], total: d.total, pages: d.pages }))

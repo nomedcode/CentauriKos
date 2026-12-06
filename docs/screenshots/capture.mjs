@@ -14,8 +14,10 @@ const js = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPr
 await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false })
 const go = async (path, wait = 3000) => { await send('Page.navigate', { url: BASE + path }); await sleep(wait); await js('document.fonts.ready.then(() => 1)') }
 const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${outDir}/${name}.png`, Buffer.from(r.data, 'base64')); console.log('saved', name) }
-const call = (path, body) => js(`fetch('/api/${path}', { method: 'POST', headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(body || {})}) }).then(r => r.status)`)
-const as = async (email, password = 'password123') => { await go('/', 1500); await call('auth/logout.php'); if (email) console.log('login', email, await call('auth/login.php', { email, password })) }
+const logout = () => js(`localStorage.removeItem('token')`)
+const login = (email, password) => js(`fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ email, password }))} })
+  .then(r => r.json()).then(d => { if (d.token) localStorage.setItem('token', d.token); return d.token ? 'ok' : d.error })`)
+const as = async (email, password = 'password123') => { await go('/', 1500); await logout(); if (email) console.log('login', email, await login(email, password)) }
 const pick = (label, text) => js(`(async () => { const el = [...document.querySelectorAll('label')].find(l => l.textContent.replace('*','').trim() === ${JSON.stringify(label)})?.parentElement.querySelector('input'); el.focus(); el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(text)}); el.dispatchEvent(new Event('input', { bubbles: true })); for (let i = 0; i < 30; i++) { const o = [...document.querySelectorAll('li[role=option]')].find(o => o.textContent === ${JSON.stringify(text)}); if (o) { o.click(); return 'ok' } await new Promise(r => setTimeout(r, 100)) } return 'missing' })()`)
 
 await as(null)
@@ -55,5 +57,5 @@ await go('/admin/properties'); await shot('admin-properties')
 await go('/admin/transactions'); await shot('admin-transactions')
 await go('/admin/withdrawals'); await shot('admin-withdrawals')
 await go('/admin/settings'); await shot('admin-settings')
-await call('auth/logout.php')
+await logout()
 ws.close()

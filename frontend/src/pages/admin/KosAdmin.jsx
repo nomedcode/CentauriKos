@@ -11,11 +11,11 @@ const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default']
 export default function KosAdmin() {
   const toast = useToast()
   const [q, setQ] = useState('')
-  const { data, loading, error, reload } = useApi('admin/properties/list.php', { q })
+  const { data, loading, error, reload } = useApi('admin/properties/list', { q })
 
   const setStatus = async (k, status) => {
     try {
-      await post('admin/properties/status.php', { id: k.id, status })
+      await post('admin/properties/status', { id: k.id, status })
       toast(status === 'suspended' ? 'Kos ditangguhkan' : 'Kos diaktifkan')
       reload()
     } catch (e) {
