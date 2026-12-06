@@ -1,6 +1,7 @@
 import { execute, query, queryOne, queryValue } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
 import type { PageRequest } from '#/helpers/pagination.ts'
+import type { ColumnFilterClause } from '#/helpers/column-filters.ts'
 import { OCCUPYING_STATUSES_SQL } from '#/modules/bookings/booking.constants.ts'
 import type { Kos, KosFields, KosStatus, KosType } from './property.types.ts'
 
@@ -337,13 +338,24 @@ function buildSearchQuery(filters: SearchFilters): { sql: string; params: SqlVal
   return { sql, params: [filters.viewerId, ...whereParams, ...havingParams] }
 }
 
-/** WHERE clause of the admin kos list: name, city or owner name. */
-function adminKosWhere(search: string): { where: string; params: SqlValue[] } {
-  if (search === '') {
-    return { where: '', params: [] }
+export interface AdminKosFilters {
+  search: string
+  /** Per-column filters from `readColumnFilters`. */
+  columns: ColumnFilterClause
+}
+
+/** WHERE clause of the admin kos list (aliases k and u): name, city or owner search plus column filters. */
+function adminKosWhere(filters: AdminKosFilters): { where: string; params: SqlValue[] } {
+  const where: string[] = []
+  const params: SqlValue[] = []
+  if (filters.search !== '') {
+    const term = `%${filters.search}%`
+    where.push('(k.name LIKE ? OR k.city LIKE ? OR u.name LIKE ?)')
+    params.push(term, term, term)
   }
-  const term = `%${search}%`
-  return { where: 'WHERE (k.name LIKE ? OR k.city LIKE ? OR u.name LIKE ?)', params: [term, term, term] }
+  where.push(...filters.columns.conditions)
+  params.push(...filters.columns.params)
+  return { where: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '', params }
 }
 
 export const propertyRepository = {
@@ -513,20 +525,21 @@ export const propertyRepository = {
     return (await queryValue('SELECT id FROM bookings WHERE kos_id = ? LIMIT 1', [id])) !== null
   },
 
-  async countForAdmin(search: string): Promise<number> {
-    const { where, params } = adminKosWhere(search)
+  async countForAdmin(filters: AdminKosFilters): Promise<number> {
+    const { where, params } = adminKosWhere(filters)
     return Number(await queryValue(`SELECT COUNT(*) FROM kos k JOIN users u ON u.id = k.owner_id ${where}`, params))
   },
 
-  async findAllForAdmin(search: string, page: PageRequest): Promise<AdminKosListItem[]> {
-    const { where, params } = adminKosWhere(search)
+  /** `sort` is an ORDER BY clause built by `readSort`. */
+  async findAllForAdmin(filters: AdminKosFilters, page: PageRequest, sort: string): Promise<AdminKosListItem[]> {
+    const { where, params } = adminKosWhere(filters)
     const rows = await query<AdminKosListRow>(
       `SELECT k.id, k.name, k.type, k.city, k.status, k.created_at, u.name AS owner_name, u.email AS owner_email,
          (SELECT COUNT(*) FROM bookings b WHERE b.kos_id = k.id AND b.status = 'paid') AS paid_bookings
        FROM kos k
        JOIN users u ON u.id = k.owner_id
        ${where}
-       ORDER BY k.created_at DESC, k.id DESC
+       ORDER BY ${sort}
        LIMIT ? OFFSET ?`,
       [...params, page.limit, page.offset],
     )

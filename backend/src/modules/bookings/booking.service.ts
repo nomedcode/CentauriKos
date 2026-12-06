@@ -3,6 +3,7 @@ import { addDays, addMonths, compactDate, isValidDate, todayUtc } from '#/helper
 import { fail } from '#/helpers/http-error.ts'
 import { toPage } from '#/helpers/pagination.ts'
 import type { Paged, PageRequest } from '#/helpers/pagination.ts'
+import type { ColumnFilterClause } from '#/helpers/column-filters.ts'
 import { randomHex } from '#/helpers/random.ts'
 import { formatPayment } from '#/modules/payments/payment.presenter.ts'
 import { paymentRepository } from '#/modules/payments/payment.repository.ts'
@@ -33,6 +34,7 @@ export interface ListBookingsInput {
   status: BookingStatus | null
   kosId: number | null
   search: string
+  columns: ColumnFilterClause
 }
 
 /**
@@ -57,7 +59,7 @@ async function findFormattedForUser(bookingId: number, user: User): Promise<Form
 }
 
 /** Bookings visible to the user: their own (seeker), their kos' (owner), or all (admin). */
-async function list(user: User, input: ListBookingsInput, page: PageRequest): Promise<Paged<FormattedBooking>> {
+async function list(user: User, input: ListBookingsInput, page: PageRequest, sort: string): Promise<Paged<FormattedBooking>> {
   await expireOverdueBookings()
   const filters = {
     seekerId: user.role === 'seeker' ? user.id : null,
@@ -65,7 +67,7 @@ async function list(user: User, input: ListBookingsInput, page: PageRequest): Pr
     ...input,
   }
   const total = await bookingRepository.count(filters)
-  const rows = await bookingRepository.list(filters, page)
+  const rows = await bookingRepository.list(filters, page, sort)
   return toPage(rows.map(formatBooking), total, page)
 }
 

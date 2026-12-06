@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { factory } from '#/helpers/factory.ts'
 import { readPage } from '#/helpers/pagination.ts'
+import { readSort } from '#/helpers/sorting.ts'
+import { readColumnFilters } from '#/helpers/column-filters.ts'
 import { queryInt, queryString } from '#/helpers/request.ts'
 import { idList, optionalInt, optionalString, requiredInt, requiredString, validateJson } from '#/helpers/validation.ts'
 import { currentUser } from '#/middleware/require-role.ts'
@@ -14,6 +16,24 @@ const SEARCH_MAX_PAGE_SIZE = 48
 const OWNER_PAGE_SIZE = 12
 const ADMIN_PAGE_SIZE = 20
 const CITY_LIMIT = 12
+
+const ADMIN_SORT_COLUMNS = {
+  name: 'k.name',
+  type: 'k.type',
+  city: 'k.city',
+  owner: 'u.name',
+  paidBookings: 'paid_bookings',
+  createdAt: 'k.created_at',
+  status: 'k.status',
+}
+const ADMIN_FILTER_COLUMNS = {
+  name: { sql: 'k.name', match: 'contains' },
+  type: { sql: 'k.type', match: 'equals' },
+  city: { sql: 'k.city', match: 'contains' },
+  owner: { sql: "CONCAT_WS(' ', u.name, u.email)", match: 'contains' },
+  status: { sql: 'k.status', match: 'equals' },
+} as const
+const ADMIN_SORT = { defaultKey: 'createdAt', defaultDirection: 'desc', tiebreaker: 'k.id' } as const
 const CITY_MAX_LIMIT = 50
 const SORTS: SearchSort[] = ['termurah', 'termahal', 'rating']
 
@@ -97,7 +117,11 @@ export const remove = factory.createHandlers(validateJson(idSchema), async (c) =
 })
 
 export const listForAdmin = factory.createHandlers(async (c) => {
-  return c.json(await propertyService.listForAdmin(queryString(c, 'q'), readPage(c, ADMIN_PAGE_SIZE)))
+  return c.json(await propertyService.listForAdmin(
+    { search: queryString(c, 'q'), columns: readColumnFilters(c, ADMIN_FILTER_COLUMNS) },
+    readPage(c, ADMIN_PAGE_SIZE),
+    readSort(c, ADMIN_SORT_COLUMNS, ADMIN_SORT),
+  ))
 })
 
 export const setStatusByAdmin = factory.createHandlers(validateJson(adminStatusSchema), async (c) => {

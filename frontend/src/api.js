@@ -59,12 +59,14 @@ export function useApi(path, params) {
 }
 
 // Filters kept in the URL query (so they survive reload and back navigation). Changing one resets ?page.
+// setFilter('q', 'budi') changes one; setFilter({ sort: 'name', dir: 'asc' }) changes several at once.
 export function useUrlFilters() {
   const [params, setParams] = useSearchParams()
   const filters = Object.fromEntries(params)
   delete filters.page
-  const setFilter = (name, value) => {
-    const next = { ...filters, [name]: value }
+  const setFilter = (nameOrChanges, value) => {
+    const changes = typeof nameOrChanges === 'object' ? nameOrChanges : { [nameOrChanges]: value }
+    const next = { ...filters, ...changes }
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null)))
   }
   return [filters, setFilter]
@@ -156,13 +158,23 @@ export const rupiah = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(n || 0
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 const DATE_FORMAT = { day: 'numeric', month: 'short', year: 'numeric' }
 
+// The console (owner/admin panels) shows compact, sortable-looking dates: "2026-12-06" and "2026-12-06 16:55".
+const inConsole = () => window.location.pathname.startsWith('/console')
+const pad = (n) => String(n).padStart(2, '0')
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
 export const formatDate = (s) => {
   if (!s) return '-'
-  if (DATE_ONLY.test(s)) return new Date(s + 'T00:00:00Z').toLocaleDateString('id-ID', { ...DATE_FORMAT, timeZone: 'UTC' })
-  return new Date(s).toLocaleDateString('id-ID', DATE_FORMAT)
+  if (DATE_ONLY.test(s)) return inConsole() ? s : new Date(s + 'T00:00:00Z').toLocaleDateString('id-ID', { ...DATE_FORMAT, timeZone: 'UTC' })
+  const d = new Date(s)
+  return inConsole() ? isoDate(d) : d.toLocaleDateString('id-ID', DATE_FORMAT)
 }
 
-export const formatDateTime = (s) => s ? new Date(s).toLocaleString('id-ID', { ...DATE_FORMAT, hour: '2-digit', minute: '2-digit' }) : '-'
+export const formatDateTime = (s) => {
+  if (!s) return '-'
+  const d = new Date(s)
+  return inConsole() ? `${isoDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}` : d.toLocaleString('id-ID', { ...DATE_FORMAT, hour: '2-digit', minute: '2-digit' })
+}
 
 export const KOS_TYPES = { putra: 'Putra', putri: 'Putri', campur: 'Campur' }
 

@@ -99,7 +99,7 @@ function toBookingDetail(row: BookingDetailRow): BookingDetail {
   }
 }
 
-/** WHERE clause of the booking list (uses the aliases b, k and s). */
+/** WHERE clause of the booking list (uses the aliases b, k, r and s). */
 function bookingListWhere(filters: BookingListFilters): { whereSql: string; params: SqlValue[] } {
   const where: string[] = []
   const params: SqlValue[] = []
@@ -126,6 +126,9 @@ function bookingListWhere(filters: BookingListFilters): { whereSql: string; para
     params.push(term, term, term)
   }
 
+  where.push(...filters.columns.conditions)
+  params.push(...filters.columns.params)
+
   const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
   return { whereSql, params }
 }
@@ -139,14 +142,15 @@ export const bookingRepository = {
   async count(filters: BookingListFilters): Promise<number> {
     const { whereSql, params } = bookingListWhere(filters)
     return queryNumber(
-      `SELECT COUNT(*) FROM bookings b JOIN kos k ON k.id = b.kos_id JOIN users s ON s.id = b.seeker_id ${whereSql}`,
+      `SELECT COUNT(*) FROM bookings b JOIN kos k ON k.id = b.kos_id JOIN room_types r ON r.id = b.room_type_id JOIN users s ON s.id = b.seeker_id ${whereSql}`,
       params,
     )
   },
 
-  async list(filters: BookingListFilters, page: PageRequest): Promise<BookingDetail[]> {
+  /** `sort` is an ORDER BY clause built by `readSort` from BOOKING_SORT_COLUMNS. */
+  async list(filters: BookingListFilters, page: PageRequest, sort: string): Promise<BookingDetail[]> {
     const { whereSql, params } = bookingListWhere(filters)
-    const rows = await query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY b.created_at DESC, b.id DESC LIMIT ? OFFSET ?`, [
+    const rows = await query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY ${sort} LIMIT ? OFFSET ?`, [
       ...params,
       page.limit,
       page.offset,

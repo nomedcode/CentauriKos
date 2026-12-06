@@ -86,12 +86,17 @@ function NavMenu({ label, items, active }) {
   )
 }
 
-export default function Navbar() {
+/**
+ * The site navbar, shared by public pages and the console.
+ * In the console, `onMenuClick` drives the hamburger (sidebar toggle) and the bar stays solid above the sidebar.
+ */
+export default function Navbar({ onMenuClick, menuLabel }) {
   const { user, logout, openAuth } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 40 })
-  const home = pathname === '/'
+  const inConsole = !!onMenuClick
+  const home = pathname === '/' && !inConsole
   const overlay = home && !scrolled
   const { data: cities } = useApi('properties/cities', { limit: 12 })
   const [anchor, setAnchor] = useState(null)
@@ -114,18 +119,21 @@ export default function Navbar() {
         elevation={0}
         sx={{
           color: '#fff',
+          ...(inConsole && { zIndex: (theme) => theme.zIndex.drawer + 1 }),
           transition: 'background-color .25s, box-shadow .25s',
           ...(overlay ? { bgcolor: 'transparent', boxShadow: 'none' } : { bgcolor: '#111', boxShadow: '0 2px 6px rgba(0, 0, 0, 0.14)' }),
         }}
       >
         <Toolbar variant="dense" sx={{ gap: 1 }}>
-          <IconButton edge="start" size="small" sx={{ display: { md: 'none' } }} onClick={() => setDrawer(true)}><MenuIcon /></IconButton>
+          {inConsole
+            ? <IconButton edge="start" size="small" color="inherit" onClick={onMenuClick} aria-label={menuLabel}><MenuIcon /></IconButton>
+            : <IconButton edge="start" size="small" color="inherit" sx={{ display: { md: 'none' } }} onClick={() => setDrawer(true)} aria-label="Buka menu"><MenuIcon /></IconButton>}
           <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', color: 'inherit', textDecoration: 'none', mr: 2 }}>
             <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.08em', whiteSpace: 'nowrap' }}>CENTAURI KOS</Typography>
           </Box>
           <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 2.5, flex: 1 }}>
             {nav.map((n) => Array.isArray(n)
-              ? <Button key={n[0]} size="small" component={NavLink} to={n[0]} end={n[0] === '/console/owner' || n[0] === '/console/admin'} color="inherit" disableRipple sx={navSx}>{n[1]}</Button>
+              ? <Button key={n[0]} size="small" component={NavLink} to={n[0]} color="inherit" disableRipple sx={navSx}>{n[1]}</Button>
               : <NavMenu key={n.label} label={n.label} items={n.items} active={n.items.some((it) => typeof it[0] === 'string' && (pathname === it[0] || pathname.startsWith(it[0] + '/')))} />)}
           </Box>
           <Box sx={{ flex: { xs: 1, md: 0 } }} />
@@ -140,7 +148,7 @@ export default function Navbar() {
                   <Typography variant="body2" color="text.secondary">{ROLE_LABEL[user.role]}</Typography>
                 </Box>
                 <Divider />
-                <MenuItem onClick={() => { setAnchor(null); navigate('/profile') }}>Profil</MenuItem>
+                <MenuItem onClick={() => { setAnchor(null); navigate(user.role === 'seeker' ? '/profile' : '/console/profile') }}>Profil</MenuItem>
                 <MenuItem onClick={doLogout}>Keluar</MenuItem>
               </Menu>
             </>

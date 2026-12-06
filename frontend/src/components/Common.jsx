@@ -26,9 +26,10 @@ export function Empty({ icon = 'inbox', text }) {
   )
 }
 
-export function BookingStatus({ status }) {
+// `filled` gives the chip a solid background (used in tables, where an outline is hard to scan).
+export function BookingStatus({ status, filled = false }) {
   const s = BOOKING_STATUS[status] || { label: status, color: 'default' }
-  return <Chip size="small" label={s.label} color={s.color} variant="outlined" />
+  return <Chip size="small" label={s.label} color={s.color} variant={filled ? 'filled' : 'outlined'} />
 }
 
 export function WithdrawalStatus({ status }) {

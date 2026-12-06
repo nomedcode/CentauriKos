@@ -131,6 +131,8 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 | `idList(label)` | Array of positive integer ids, duplicates removed, missing → `[]`. "X tidak valid" |
 | `validateJson(schema)` | Hono middleware; first problem → 422. Use `c.req.valid('json')` in the handler |
 | `queryString(c, key)`, `queryInt(c, key, fallback)` (`helpers/request.ts`) | Lenient query-string readers |
+| `readSort(c, columns, options)`, `orderBy(...)` (`helpers/sorting.ts`) | Allowlisted `?sort=&dir=` → ORDER BY clause with a unique tiebreaker |
+| `readColumnFilters(c, columns)`, `columnFilterClause(...)` (`helpers/column-filters.ts`) | Allowlisted per-column filter parameters → WHERE conditions and params |
 | `readPage(c, defaultLimit, maxLimit)`, `pageRequest(page, limit)`, `toPage(items, total, page)` (`helpers/pagination.ts`) | Read `?page`/`?limit` into `{ page, limit, offset }`; wrap a page as `{ items, total, page, pages }` |
 | `requireRole(...roles)`, `currentUser(c)` (`middleware/require-role.ts`) | Route guard (no roles = any signed-in user); the guarded user in a handler |
 | `c.get('user')` | Current user or `null` (set by `middleware/auth.ts` for every request) |
@@ -166,7 +168,25 @@ const { where, params } = adminUserWhere(filters)
 `... WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...params, page.limit, page.offset]
 ```
 
-Add a unique column (`id`) to `ORDER BY` so rows don't repeat or vanish between pages.
+**Sorting:** paged lists accept `?sort=<key>&dir=asc|desc`. The controller lists the allowed keys with their SQL and builds the clause with `readSort` (`helpers/sorting.ts`):
+
+```ts
+const USER_SORT_COLUMNS = { name: 'name', createdAt: 'created_at', isActive: 'is_active' }
+const USER_SORT = { defaultKey: 'createdAt', defaultDirection: 'desc', tiebreaker: 'id' } as const
+readSort(c, USER_SORT_COLUMNS, USER_SORT)   // → "name ASC, id ASC"; unknown keys fall back to the default
+```
+
+The SQL only ever comes from the allowlist, so `${sort}` is safe to interpolate into `ORDER BY`. The tiebreaker (a unique column) keeps rows from repeating or vanishing between pages. **Filters:** each searchable column has its own parameter named after the column key (`?seeker=budi&room=deluxe`). The controller allowlists them, and `readColumnFilters` (`helpers/column-filters.ts`) turns them into conditions that the list's WHERE builder appends:
+
+```ts
+const BOOKING_FILTER_COLUMNS = {
+  seeker: { sql: 's.name', match: 'contains' },   // LIKE '%budi%' (wildcards escaped)
+  type: { sql: 'k.type', match: 'equals' },       // = 'putri'
+} as const
+columns: readColumnFilters(c, BOOKING_FILTER_COLUMNS)  // → { conditions: ['s.name LIKE ?'], params: ['%budi%'] }
+```
+
+Only allowlist columns where searching makes sense; dates and amounts are better served by sorting. `q` (one box searching several columns) is still accepted by the lists that had it.
 
 These lists stay unpaged because they are small, bounded reference data that forms need in full:
 
@@ -222,7 +242,7 @@ Auth column: `public` = no login; `optional` = response varies when signed in; `
 | `favorites/toggle` | POST | seeker | `{kosId}` → `{isFavorite}` |
 | `bookings/quote` | GET | public | `?roomTypeId, months, startDate` → price breakdown |
 | `bookings/create` | POST | seeker | `{roomTypeId, months, startDate, note}` |
-| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kosId, q`; paged (20) |
+| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kosId, q, code, kos, room, seeker`; paged (20); sort `code, kos, room, seeker, startDate, months, subtotal, total, platformFee, status, createdAt` |
 | `bookings/detail` | GET | user | `?id=`; must be a party to the booking, or admin |
 | `bookings/approve` / `reject` | POST | owner | `{id}` / `{id, reason}` |
 | `bookings/cancel` | POST | seeker | `{id}`; only `pending` / `awaiting_payment` |
@@ -241,12 +261,12 @@ Auth column: `public` = no login; `optional` = response varies when signed in; `
 | `owner/rooms/save` / `delete` | POST | owner | Room types |
 | `owner/bank` | POST | owner | Bank account → user |
 | `owner/withdrawals/balance` | GET | owner | `{ balance: {earned, withdrawn, pendingWithdrawal, balance}, minWithdrawal }` |
-| `owner/withdrawals/list` | GET | owner | Withdrawal history; paged (20) |
+| `owner/withdrawals/list` | GET | owner | Withdrawal history; `q, bank, status`; paged (20); sort `createdAt, amount, bank, status, note` |
 | `owner/withdrawals/request` | POST | owner | `{amount}` |
 | `admin/stats` | GET | admin | |
-| `admin/users/list`, `toggle` | GET/POST | admin | List: `role, q`; paged (20) |
-| `admin/properties/list`, `status` | GET/POST | admin | List: `q`; paged (20). Suspend/activate kos |
-| `admin/withdrawals/list`, `process` | GET/POST | admin | List: `status`; paged (20). Process: `{id, action: 'paid' \| 'rejected', transferRef?, adminNote?}` |
+| `admin/users/list`, `toggle` | GET/POST | admin | List: `role, q, name, email, phone, isActive`; paged (20); sort `name, email, phone, role, createdAt, isActive` |
+| `admin/properties/list`, `status` | GET/POST | admin | List: `q, name, city, owner, type, status`; paged (20); sort `name, type, city, owner, paidBookings, createdAt, status`. Suspend/activate kos |
+| `admin/withdrawals/list`, `process` | GET/POST | admin | List: `status` (`all` for every status), `q, owner, bank`; paged (20); sort `createdAt, owner, amount, bank, status, note`. Process: `{id, action: 'paid' \| 'rejected', transferRef?, adminNote?}` |
 | `admin/facilities/save`, `delete` | POST | admin | |
 | `admin/settings/save` | POST | admin | Fee %, payment window, min withdrawal |
 

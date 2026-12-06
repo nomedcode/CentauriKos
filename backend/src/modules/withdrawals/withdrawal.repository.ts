@@ -1,6 +1,7 @@
 import { execute, query, queryNumber } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
 import type { PageRequest } from '#/helpers/pagination.ts'
+import type { ColumnFilterClause } from '#/helpers/column-filters.ts'
 
 export type WithdrawalStatus = 'requested' | 'paid' | 'rejected'
 
@@ -75,37 +76,82 @@ function toAdminWithdrawal(row: AdminWithdrawalRow): AdminWithdrawal {
   }
 }
 
-/** WHERE clause of the admin withdrawal list (alias w). */
-function adminWithdrawalWhere(status: WithdrawalStatus | null): { where: string; params: SqlValue[] } {
-  return status ? { where: 'WHERE w.status = ?', params: [status] } : { where: '', params: [] }
+export interface AdminWithdrawalFilters {
+  status: WithdrawalStatus | null
+  search: string
+  /** Per-column filters from `readColumnFilters`. */
+  columns: ColumnFilterClause
+}
+
+export interface OwnerWithdrawalFilters {
+  search: string
+  /** Per-column filters from `readColumnFilters`. */
+  columns: ColumnFilterClause
+}
+
+/** WHERE clause of the owner's withdrawal history: bank, account, transfer reference or note, plus column filters. */
+function ownerWithdrawalWhere(ownerId: number, filters: OwnerWithdrawalFilters): { where: string; params: SqlValue[] } {
+  const where = ['owner_id = ?']
+  const params: SqlValue[] = [ownerId]
+  if (filters.search !== '') {
+    const term = `%${filters.search}%`
+    where.push('(bank_name LIKE ? OR bank_account_no LIKE ? OR transfer_ref LIKE ? OR admin_note LIKE ?)')
+    params.push(term, term, term, term)
+  }
+  where.push(...filters.columns.conditions)
+  params.push(...filters.columns.params)
+  return { where: `WHERE ${where.join(' AND ')}`, params }
+}
+
+/** WHERE clause of the admin withdrawal list (aliases w and u): status plus owner or bank search. */
+function adminWithdrawalWhere(filters: AdminWithdrawalFilters): { where: string; params: SqlValue[] } {
+  const where: string[] = []
+  const params: SqlValue[] = []
+  if (filters.status) {
+    where.push('w.status = ?')
+    params.push(filters.status)
+  }
+  if (filters.search !== '') {
+    const term = `%${filters.search}%`
+    where.push('(u.name LIKE ? OR u.email LIKE ? OR w.bank_name LIKE ? OR w.bank_account_no LIKE ? OR w.bank_account_name LIKE ? OR w.transfer_ref LIKE ?)')
+    params.push(term, term, term, term, term, term)
+  }
+  where.push(...filters.columns.conditions)
+  params.push(...filters.columns.params)
+  return { where: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '', params }
 }
 
 export const withdrawalRepository = {
-  async countForOwner(ownerId: number): Promise<number> {
-    return queryNumber('SELECT COUNT(*) FROM withdrawals WHERE owner_id = ?', [ownerId])
+  async countForOwner(ownerId: number, filters: OwnerWithdrawalFilters): Promise<number> {
+    const { where, params } = ownerWithdrawalWhere(ownerId, filters)
+    return queryNumber(`SELECT COUNT(*) FROM withdrawals ${where}`, params)
   },
 
-  async findForOwner(ownerId: number, page: PageRequest): Promise<Withdrawal[]> {
-    const rows = await query<WithdrawalRow>(
-      'SELECT * FROM withdrawals WHERE owner_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
-      [ownerId, page.limit, page.offset],
-    )
+  /** `sort` is an ORDER BY clause built by `readSort`. */
+  async findForOwner(ownerId: number, filters: OwnerWithdrawalFilters, page: PageRequest, sort: string): Promise<Withdrawal[]> {
+    const { where, params } = ownerWithdrawalWhere(ownerId, filters)
+    const rows = await query<WithdrawalRow>(`SELECT * FROM withdrawals ${where} ORDER BY ${sort} LIMIT ? OFFSET ?`, [
+      ...params,
+      page.limit,
+      page.offset,
+    ])
     return rows.map(toWithdrawal)
   },
 
-  async countForAdmin(status: WithdrawalStatus | null): Promise<number> {
-    const { where, params } = adminWithdrawalWhere(status)
-    return queryNumber(`SELECT COUNT(*) FROM withdrawals w ${where}`, params)
+  async countForAdmin(filters: AdminWithdrawalFilters): Promise<number> {
+    const { where, params } = adminWithdrawalWhere(filters)
+    return queryNumber(`SELECT COUNT(*) FROM withdrawals w JOIN users u ON u.id = w.owner_id ${where}`, params)
   },
 
-  async findAllForAdmin(status: WithdrawalStatus | null, page: PageRequest): Promise<AdminWithdrawal[]> {
-    const { where, params } = adminWithdrawalWhere(status)
+  /** `sort` is an ORDER BY clause built by `readSort`. */
+  async findAllForAdmin(filters: AdminWithdrawalFilters, page: PageRequest, sort: string): Promise<AdminWithdrawal[]> {
+    const { where, params } = adminWithdrawalWhere(filters)
     const rows = await query<AdminWithdrawalRow>(
       `SELECT w.*, u.name AS owner_name, u.email AS owner_email
        FROM withdrawals w
        JOIN users u ON u.id = w.owner_id
        ${where}
-       ORDER BY w.created_at DESC, w.id DESC
+       ORDER BY ${sort}
        LIMIT ? OFFSET ?`,
       [...params, page.limit, page.offset],
     )

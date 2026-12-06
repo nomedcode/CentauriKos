@@ -14,7 +14,7 @@ import { roomService } from '#/modules/rooms/room.service.ts'
 import type { User } from '#/modules/users/user.types.ts'
 import { toSearchCard } from './property.presenter.ts'
 import { propertyRepository } from './property.repository.ts'
-import type { CityFilters, SearchFilters } from './property.repository.ts'
+import type { AdminKosFilters, CityFilters, SearchFilters } from './property.repository.ts'
 import type { KosStatus, KosType } from './property.types.ts'
 
 const POSTAL_CODE_PATTERN = /^\d{5}$/
@@ -133,9 +133,9 @@ async function listForOwner(ownerId: number, page: PageRequest) {
   return toPage(items, total, page)
 }
 
-async function listForAdmin(search: string, page: PageRequest) {
-  const total = await propertyRepository.countForAdmin(search)
-  return toPage(await propertyRepository.findAllForAdmin(search, page), total, page)
+async function listForAdmin(filters: AdminKosFilters, page: PageRequest, sort: string) {
+  const total = await propertyRepository.countForAdmin(filters)
+  return toPage(await propertyRepository.findAllForAdmin(filters, page, sort), total, page)
 }
 
 /** Creates (when `input.id` is null) or updates an owner's kos. Returns the kos id. */

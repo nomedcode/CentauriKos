@@ -13,7 +13,14 @@ export function TablePaging({ total, page, limit, onChange }) {
       onPageChange={(_, next) => onChange(next + 1)}
       labelDisplayedRows={({ from, to, count }) => `${from}–${to} dari ${count}`}
       getItemAriaLabel={(type) => (type === 'next' ? 'Halaman berikutnya' : 'Halaman sebelumnya')}
-      sx={{ borderTop: 1, borderColor: 'divider' }}
+      slotProps={{ actions: { previousButton: { size: 'small' }, nextButton: { size: 'small' } } }}
+      sx={{
+        borderTop: 1,
+        borderColor: 'divider',
+        '& .MuiTablePagination-toolbar': { minHeight: 0, py: 0.25, px: 1, pl: 1.5 },
+        '& .MuiTablePagination-displayedRows': { my: 0, fontSize: 13 },
+        '& .MuiTablePagination-actions': { ml: 1 },
+      }}
     />
   )
 }

@@ -1,3 +1,4 @@
+import type { ColumnFilterClause } from '#/helpers/column-filters.ts'
 import type { BookingStatus } from './booking.constants.ts'
 
 /** A booking request (a row of the `bookings` table). */
@@ -62,4 +63,6 @@ export interface BookingListFilters {
   status: BookingStatus | null
   kosId: number | null
   search: string
+  /** Per-column filters from `readColumnFilters`. */
+  columns: ColumnFilterClause
 }

@@ -8,7 +8,7 @@ import { settingsService } from '#/modules/settings/settings.service.ts'
 import { userRepository } from '#/modules/users/user.repository.ts'
 import type { User } from '#/modules/users/user.types.ts'
 import { withdrawalRepository } from './withdrawal.repository.ts'
-import type { WithdrawalStatus } from './withdrawal.repository.ts'
+import type { AdminWithdrawalFilters, OwnerWithdrawalFilters, WithdrawalStatus } from './withdrawal.repository.ts'
 
 export interface OwnerBalance {
   earned: number
@@ -46,14 +46,14 @@ async function getOwnerBalance(ownerId: number) {
   }
 }
 
-async function listForOwner(ownerId: number, page: PageRequest) {
-  const total = await withdrawalRepository.countForOwner(ownerId)
-  return toPage(await withdrawalRepository.findForOwner(ownerId, page), total, page)
+async function listForOwner(ownerId: number, filters: OwnerWithdrawalFilters, page: PageRequest, sort: string) {
+  const total = await withdrawalRepository.countForOwner(ownerId, filters)
+  return toPage(await withdrawalRepository.findForOwner(ownerId, filters, page, sort), total, page)
 }
 
-async function listForAdmin(status: WithdrawalStatus | null, page: PageRequest) {
-  const total = await withdrawalRepository.countForAdmin(status)
-  return toPage(await withdrawalRepository.findAllForAdmin(status, page), total, page)
+async function listForAdmin(filters: AdminWithdrawalFilters, page: PageRequest, sort: string) {
+  const total = await withdrawalRepository.countForAdmin(filters)
+  return toPage(await withdrawalRepository.findAllForAdmin(filters, page, sort), total, page)
 }
 
 async function request(owner: User, amount: number): Promise<void> {

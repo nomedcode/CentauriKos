@@ -1,6 +1,7 @@
 import { execute, query, queryOne, queryValue } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
 import type { PageRequest } from '#/helpers/pagination.ts'
+import type { ColumnFilterClause } from '#/helpers/column-filters.ts'
 import type { Role, User } from './user.types.ts'
 
 export interface NewUser {
@@ -20,6 +21,8 @@ export interface BankAccount {
 export interface AdminUserFilters {
   role: Role | null
   search: string
+  /** Per-column filters from `readColumnFilters`. */
+  columns: ColumnFilterClause
 }
 
 export interface AdminUserListItem {
@@ -108,6 +111,8 @@ function adminUserWhere(filters: AdminUserFilters): { where: string; params: Sql
     where.push('(name LIKE ? OR email LIKE ?)')
     params.push(`%${filters.search}%`, `%${filters.search}%`)
   }
+  where.push(...filters.columns.conditions)
+  params.push(...filters.columns.params)
   return { where: where.join(' AND '), params }
 }
 
@@ -178,13 +183,14 @@ export const userRepository = {
     return Number(await queryValue(`SELECT COUNT(*) FROM users WHERE ${where}`, params))
   },
 
-  async listForAdmin(filters: AdminUserFilters, page: PageRequest): Promise<AdminUserListItem[]> {
+  /** `sort` is an ORDER BY clause built by `readSort`. */
+  async listForAdmin(filters: AdminUserFilters, page: PageRequest, sort: string): Promise<AdminUserListItem[]> {
     const { where, params } = adminUserWhere(filters)
     const rows = await query<AdminUserListRow>(
       `SELECT id, role, name, email, phone, avatar, is_active, created_at
        FROM users
        WHERE ${where}
-       ORDER BY created_at DESC, id DESC
+       ORDER BY ${sort}
        LIMIT ? OFFSET ?`,
       [...params, page.limit, page.offset],
     )

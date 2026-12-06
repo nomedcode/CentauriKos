@@ -1,12 +1,8 @@
 import { useState } from 'react'
-import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
-import { AppBar, Box, Divider, Drawer, Icon, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Toolbar, Tooltip, Typography } from '@mui/material'
-import MenuIcon from '@mui/icons-material/Menu'
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
-import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import { useAuth } from '../auth'
+import { Link as RouterLink, useLocation } from 'react-router-dom'
+import { Box, Divider, Drawer, Icon, List, ListItemButton, ListItemIcon, ListItemText, Stack, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import { CONTACT } from '../pages/Legal'
-import { UserAvatar } from './Common'
+import Navbar from './Navbar'
 
 const EXPANDED = 216
 const COLLAPSED = 56
@@ -98,51 +94,23 @@ function NavList({ nav, collapsed, onNavigate }) {
 function PanelFooter({ title }) {
   const links = [['/terms', 'Syarat & Ketentuan'], ['/privacy', 'Kebijakan Privasi'], [`mailto:${CONTACT}`, 'Hubungi kami']]
   return (
-    <Stack component="footer" direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ px: { xs: 2, md: 3 }, py: 1.5, borderTop: 1, borderColor: 'divider', justifyContent: 'space-between', color: 'text.secondary' }}>
+    <Stack component="footer" direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ px: { xs: 2, md: 3 }, py: 1.5, bgcolor: '#111', justifyContent: 'space-between', color: 'rgba(255, 255, 255, 0.7)' }}>
       <Typography variant="caption">© {new Date().getFullYear()} Centauri Kos · {title}</Typography>
       <Stack direction="row" spacing={2}>
         {links.map(([to, label]) => {
           const props = to.startsWith('mailto:') ? { component: 'a', href: to } : { component: RouterLink, to }
-          return <Typography key={to} variant="caption" {...props} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { color: 'text.primary' } }}>{label}</Typography>
+          return <Typography key={to} variant="caption" {...props} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { color: '#fff' } }}>{label}</Typography>
         })}
       </Stack>
     </Stack>
   )
 }
 
-function UserMenu() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const [anchor, setAnchor] = useState(null)
-  const go = (to) => { setAnchor(null); navigate(to) }
-  const doLogout = async () => {
-    setAnchor(null)
-    navigate('/')
-    await logout()
-  }
-  return (
-    <>
-      <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label="Menu akun">
-        <UserAvatar name={user.name} src={user.avatar} size={30} sx={{ bgcolor: '#fff', color: '#111' }} />
-      </IconButton>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        <Box sx={{ px: 2, py: 1 }}>
-          <Typography sx={{ fontWeight: 500 }}>{user.name}</Typography>
-          <Typography variant="body2" color="text.secondary">{user.email}</Typography>
-        </Box>
-        <Divider />
-        <MenuItem onClick={() => go('/console/profile')}>Profil</MenuItem>
-        <MenuItem onClick={() => go('/')}>Lihat situs</MenuItem>
-        <MenuItem onClick={doLogout}>Keluar</MenuItem>
-      </Menu>
-    </>
-  )
-}
-
-// Back-office layout for owners and admins: slim top bar, collapsible sidebar, simple footer.
+// Back-office layout for owners and admins: the site navbar, a collapsible sidebar, and a full-width footer.
 export default function PanelLayout({ panel, children }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORAGE_KEY) === 'collapsed')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'))
   const width = collapsed ? COLLAPSED : EXPANDED
 
   const toggleCollapsed = () => {
@@ -154,40 +122,32 @@ export default function PanelLayout({ panel, children }) {
   const widthTransition = (theme) => theme.transitions.create('width', { duration: theme.transitions.duration.shorter })
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      <AppBar position="fixed" elevation={0} sx={{ bgcolor: '#111', color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }}>
-        <Toolbar variant="dense" sx={{ gap: 1, minHeight: TOPBAR }}>
-          <IconButton edge="start" size="small" color="inherit" sx={{ display: { md: 'none' } }} onClick={() => setMobileOpen(true)} aria-label="Buka menu"><MenuIcon /></IconButton>
-          <Box component={RouterLink} to="/" sx={{ color: 'inherit', textDecoration: 'none', display: 'flex', alignItems: 'baseline', gap: 1.5, minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.08em', whiteSpace: 'nowrap' }}>CENTAURI KOS</Typography>
-            <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.6)', display: { xs: 'none', sm: 'block' } }} noWrap>{panel.title}</Typography>
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          <UserMenu />
-        </Toolbar>
-      </AppBar>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      {/* Desktop: the hamburger collapses/expands the sidebar. Mobile: it opens the menu drawer. */}
+      <Navbar
+        onMenuClick={isDesktop ? toggleCollapsed : () => setMobileOpen(true)}
+        menuLabel={isDesktop ? (collapsed ? 'Perluas menu' : 'Ciutkan menu') : 'Buka menu'}
+      />
 
-      <Drawer
-        variant="permanent"
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          width,
-          flexShrink: 0,
-          transition: widthTransition,
-          '& .MuiDrawer-paper': { width, overflowX: 'hidden', transition: widthTransition, top: TOPBAR, height: `calc(100% - ${TOPBAR}px)`, display: 'flex', flexDirection: 'column' },
-        }}
-      >
-        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+      <Box sx={{ flex: 1, display: 'flex' }}>
+        {/* The sidebar column (and its border) ends where the footer starts; the menu inside sticks below the navbar. */}
+        <Drawer
+          variant="permanent"
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            width,
+            flexShrink: 0,
+            borderRight: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+            transition: widthTransition,
+            '& .MuiDrawer-paper': { position: 'sticky', top: TOPBAR, width: '100%', height: 'auto', maxHeight: `calc(100vh - ${TOPBAR}px)`, border: 0, overflowX: 'hidden', overflowY: 'auto' },
+          }}
+        >
           <NavList nav={panel.nav} collapsed={collapsed} />
-        </Box>
-        <Divider />
-        <Tooltip title={collapsed ? 'Perluas' : ''} placement="right">
-          <ListItemButton onClick={toggleCollapsed} sx={{ minHeight: 40, px: 2, justifyContent: collapsed ? 'center' : 'flex-start', color: 'text.secondary', flexGrow: 0 }}>
-            <ListItemIcon sx={{ minWidth: collapsed ? 0 : 32, color: 'inherit' }}>{collapsed ? <ChevronRightIcon fontSize="small" /> : <ChevronLeftIcon fontSize="small" />}</ListItemIcon>
-            {!collapsed && <ListItemText primary="Ciutkan" slotProps={{ primary: { fontSize: 13 } }} />}
-          </ListItemButton>
-        </Tooltip>
-      </Drawer>
+        </Drawer>
+        <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 2, md: 3 } }}>{children}</Box>
+      </Box>
 
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} sx={{ display: { md: 'none' } }} slotProps={{ paper: { sx: { width: EXPANDED + 24 } } }}>
         <Toolbar variant="dense" sx={{ minHeight: TOPBAR }}>
@@ -197,10 +157,7 @@ export default function PanelLayout({ panel, children }) {
         <NavList nav={panel.nav} collapsed={false} onNavigate={() => setMobileOpen(false)} />
       </Drawer>
 
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', pt: `${TOPBAR}px` }}>
-        <Box component="main" sx={{ flex: 1, p: { xs: 2, md: 3 } }}>{children}</Box>
-        <PanelFooter title={panel.title} />
-      </Box>
+      <PanelFooter title={panel.title} />
     </Box>
   )
 }

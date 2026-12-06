@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
-import { Alert, Autocomplete, Box, Button, Chip, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material'
+import { Alert, Autocomplete, Box, Button, Chip, Paper, Stack, Tab, TableCell, TableRow, Tabs, TextField, Typography } from '@mui/material'
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined'
-import { formatDateTime, post, rupiah, shortRupiah, useApi, usePagedApi } from '../../api'
+import { formatDateTime, post, rupiah, shortRupiah, useApi, usePagedApi, useUrlFilters, WITHDRAWAL_STATUS } from '../../api'
 import { TablePaging } from '../../components/Paging'
+import { DataTable, TableFilters, useTableSort } from '../../components/DataTable'
 import { useAuth } from '../../auth'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, gridCols, PageTitle, StatCard, WithdrawalStatus } from '../../components/Common'
@@ -40,42 +41,46 @@ export default function Balance() {
   )
 }
 
+const HISTORY_FILTERS = [
+  { key: 'bank', label: 'Rekening' },
+  { key: 'status', label: 'Status', options: [['', 'Semua'], ...Object.entries(WITHDRAWAL_STATUS).map(([value, s]) => [value, s.label])] },
+]
+
+const HISTORY_COLUMNS = [
+  { key: 'createdAt', label: 'Tanggal' },
+  { key: 'amount', label: 'Nominal', align: 'right' },
+  { key: 'bank', label: 'Rekening' },
+  { key: 'status', label: 'Status' },
+  { key: 'note', label: 'Keterangan' },
+]
+
 export function WithdrawHistory() {
-  const { items, total, page, limit, setPage, loading } = usePagedApi('owner/withdrawals/list', {}, HISTORY_PAGE_SIZE)
+  const [filters, setFilter] = useUrlFilters()
+  const sorting = useTableSort(filters, setFilter, 'createdAt')
+  const { items, total, page, limit, setPage, loading } = usePagedApi('owner/withdrawals/list', filters, HISTORY_PAGE_SIZE)
   return (
-    <TableContainer component={Paper} variant="outlined">
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Tanggal</TableCell>
-            <TableCell align="right">Nominal</TableCell>
-            <TableCell>Rekening</TableCell>
-            <TableCell>Status</TableCell>
-            <TableCell>Keterangan</TableCell>
+    <>
+      <TableFilters fields={HISTORY_FILTERS} values={filters} onChange={setFilter} />
+      <DataTable columns={HISTORY_COLUMNS} {...sorting} dimmed={loading && !!items} footer={<TablePaging total={total} page={page} limit={limit} onChange={setPage} />}>
+        {!items && <SkeletonRows columns={HISTORY_COLUMNS.length} />}
+        {items?.map((w) => (
+          <TableRow key={w.id} hover>
+            <TableCell>{formatDateTime(w.createdAt)}</TableCell>
+            <TableCell align="right">{rupiah(w.amount)}</TableCell>
+            <TableCell>{w.bankName} {w.bankAccountNo}</TableCell>
+            <TableCell><WithdrawalStatus status={w.status} /></TableCell>
+            <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
           </TableRow>
-        </TableHead>
-        <TableBody>
-          {loading && <SkeletonRows columns={5} />}
-          {!loading && items.map((w) => (
-            <TableRow key={w.id}>
-              <TableCell>{formatDateTime(w.createdAt)}</TableCell>
-              <TableCell align="right">{rupiah(w.amount)}</TableCell>
-              <TableCell>{w.bankName} {w.bankAccountNo}</TableCell>
-              <TableCell><WithdrawalStatus status={w.status} /></TableCell>
-              <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
-            </TableRow>
-          ))}
-          {!loading && !items.length && (
-            <TableRow>
-              <TableCell colSpan={5} align="center" sx={{ color: 'text.secondary', py: 5 }}>
-                Belum ada penarikan. <Button component={RouterLink} to={`${BASE}/withdraw`} size="small">Tarik saldo</Button>
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-      <TablePaging total={total} page={page} limit={limit} onChange={setPage} />
-    </TableContainer>
+        ))}
+        {items && !items.length && (
+          <TableRow>
+            <TableCell colSpan={HISTORY_COLUMNS.length} align="center" sx={{ color: 'text.secondary', py: 5 }}>
+              {Object.keys(filters).some((key) => !['sort', 'dir'].includes(key)) ? 'Tidak ada penarikan yang cocok' : <>Belum ada penarikan. <Button component={RouterLink} to={`${BASE}/withdraw`} size="small">Tarik saldo</Button></>}
+            </TableCell>
+          </TableRow>
+        )}
+      </DataTable>
+    </>
   )
 }
 

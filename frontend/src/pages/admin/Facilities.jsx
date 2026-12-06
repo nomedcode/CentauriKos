@@ -1,16 +1,32 @@
 import { useState } from 'react'
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Icon, IconButton, Link, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Icon, IconButton, Link, Stack, TableCell, TableRow, TextField, Typography } from '@mui/material'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, PageTitle } from '../../components/Common'
 import { SkeletonRows } from '../../components/Skeletons'
+import { DataTable, EmptyRow, TableSearch } from '../../components/DataTable'
+
+// Facilities are a small fixed list (the forms need all of them), so search and sort run in the browser.
+const COLUMNS = [
+  { label: 'Ikon', width: 60 }, // the same data as "Kode ikon", which sorts it
+  { key: 'name', label: 'Nama' },
+  { key: 'icon', label: 'Kode ikon' },
+  { label: '' },
+]
 
 export default function Facilities() {
   const toast = useToast()
   const { data, loading, error, reload } = useApi('facilities')
   const [form, setForm] = useState(null)
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState({ key: 'name', dir: 'asc' })
+  const changeSort = (key) => setSort({ key, dir: key === sort.key && sort.dir === 'asc' ? 'desc' : 'asc' })
+  const term = search.toLowerCase()
+  const rows = data
+    ?.filter((f) => f.name.toLowerCase().includes(term) || f.icon.toLowerCase().includes(term))
+    .sort((a, b) => a[sort.key].localeCompare(b[sort.key], 'id') * (sort.dir === 'asc' ? 1 : -1))
 
   const save = async () => {
     try {
@@ -32,35 +48,23 @@ export default function Facilities() {
   return (
     <Box sx={{ maxWidth: 'md' }}>
       <PageTitle title="Fasilitas" action={<Button variant="contained" onClick={() => setForm({ name: '', icon: 'check_circle' })}>Tambah Fasilitas</Button>} />
+      <TableSearch value={search} onChange={setSearch} placeholder="Cari fasilitas" sx={{ mb: 2 }} />
       <ErrorBox message={error} />
-      {(
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell width={60}>Ikon</TableCell>
-                <TableCell>Nama</TableCell>
-                <TableCell>Kode ikon</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {!data && <SkeletonRows columns={4} />}
-              {(data || []).map((f) => (
-                <TableRow key={f.id}>
-                  <TableCell><Icon color="action">{f.icon}</Icon></TableCell>
-                  <TableCell>{f.name}</TableCell>
-                  <TableCell><code>{f.icon}</code></TableCell>
-                  <TableCell align="right">
-                    <IconButton size="small" onClick={() => setForm(f)}><EditOutlinedIcon fontSize="small" /></IconButton>
-                    <IconButton size="small" onClick={() => remove(f)}><DeleteOutlineIcon fontSize="small" /></IconButton>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+      <DataTable columns={COLUMNS} sort={sort.key} dir={sort.dir} onSort={changeSort}>
+        {!data && <SkeletonRows columns={COLUMNS.length} />}
+        {rows?.map((f) => (
+          <TableRow key={f.id} hover>
+            <TableCell><Icon color="action" fontSize="small">{f.icon}</Icon></TableCell>
+            <TableCell>{f.name}</TableCell>
+            <TableCell><code>{f.icon}</code></TableCell>
+            <TableCell align="right">
+              <IconButton size="small" onClick={() => setForm(f)}><EditOutlinedIcon fontSize="small" /></IconButton>
+              <IconButton size="small" onClick={() => remove(f)}><DeleteOutlineIcon fontSize="small" /></IconButton>
+            </TableCell>
+          </TableRow>
+        ))}
+        {rows && !rows.length && <EmptyRow columns={COLUMNS.length} text="Fasilitas tidak ditemukan" />}
+      </DataTable>
       <Dialog open={!!form} onClose={() => setForm(null)} fullWidth maxWidth="xs">
         <DialogTitle>{form?.id ? 'Ubah' : 'Tambah'} Fasilitas</DialogTitle>
         <DialogContent>

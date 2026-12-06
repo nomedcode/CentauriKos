@@ -13,9 +13,9 @@ async function toggleActive(admin: User, userId: number): Promise<boolean> {
   return userRepository.toggleActive(userId)
 }
 
-async function listForAdmin(filters: AdminUserFilters, page: PageRequest) {
+async function listForAdmin(filters: AdminUserFilters, page: PageRequest, sort: string) {
   const total = await userRepository.countForAdmin(filters)
-  return toPage(await userRepository.listForAdmin(filters, page), total, page)
+  return toPage(await userRepository.listForAdmin(filters, page, sort), total, page)
 }
 
 export const userService = {

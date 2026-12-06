@@ -6,7 +6,7 @@ React 19 + Vite + MUI v9 + React Router v7. JavaScript (JSX), no TypeScript, no 
 
 Defined in `src/App.jsx`. `Shell` picks the layout from the path:
 
-- **Console** (`/console/...`): the owner and admin panels, rendered in `components/PanelLayout.jsx`. It has a slim top bar, a collapsible sidebar and a one-line footer. The sidebar is 216 px wide, collapses to 56 px icons with tooltips, and remembers its state in `localStorage` (`panelSidebar`). On mobile it is a drawer behind the hamburger. Sidebar entries live in `OWNER_NAV` and `ADMIN_NAV` in the same file.
+- **Console** (`/console/...`): the owner and admin panels, rendered in `components/PanelLayout.jsx`. It reuses the public `Navbar` (same links and avatar menu; in the console its hamburger toggles the sidebar), then a collapsible sidebar and a black one-line footer that spans the full width below the sidebar. The sidebar menu sticks below the navbar while scrolling. The sidebar is 216 px wide, collapses to 56 px icons with tooltips, and remembers its state in `localStorage` (`panelSidebar`). On mobile it is a drawer behind the hamburger. Sidebar entries live in `OWNER_NAV` and `ADMIN_NAV` in the same file.
 - **Public site** (everything else): rendered between the global `Navbar` and `Footer`.
 
 | Path | Page | Access |
@@ -65,6 +65,20 @@ const list = useInfiniteApi('favorites/list', {}, 12)   // { items, total, hasMo
 <Box ref={list.sentinelRef} />                           // below the list; the next page loads when it scrolls into view
 ```
 
+Console tables use `components/DataTable.jsx`:
+
+```jsx
+const sorting = useTableSort(filters, setFilter, 'createdAt')     // ?sort=&dir= in the URL; default must match the backend
+<TableFilters fields={[{ key: 'name', label: 'Nama' }, { key: 'status', label: 'Status', options: [['', 'Semua'], ['paid', 'Lunas']] }]}
+  values={filters} onChange={setFilter} />                        // filter bar above the table; text fields are debounced
+<DataTable columns={[{ key: 'name', label: 'Nama' }, { label: '' }]} {...sorting} dimmed={loading && !!items} footer={<TablePaging ... />}>
+  {items?.map((row) => <TableRow key={row.id} hover>...</TableRow>)}
+  {items && !items.length && <EmptyRow columns={2} text="Tidak ada data" />}
+</DataTable>
+```
+
+`DataTable` gives every console table the same look: bordered cells, compact striped rows, and a sort arrow on every column that has a `key`. `TableFilters` puts filters above the table, only for columns where searching makes sense: names, codes, room, bank, plus dropdowns for status, role and type. Sorting and filtering run on the server because the lists are paged, and each endpoint allowlists its sort and filter keys (see [backend.md](backend.md#pagination)). Small unpaged lists such as facilities sort and search in the browser (`TableSearch`).
+
 `TablePaging` and `PagePaging` live in `components/Paging.jsx`. After a mutation, `reload()` keeps the current page. If that page has become empty, `usePagedApi` steps back to the last page. Cities can also be numerous: use `components/CityField.jsx` (an autocomplete that searches `properties/cities?q=`) instead of a select with every city.
 
 The pattern for mutations:
@@ -74,6 +88,8 @@ try { await post(...); toast('Disimpan') } catch (err) { toast(err.message, 'err
 ```
 
 Formatters in `api.js`: `rupiah`, `shortRupiah`, `percent`, `formatDate`, `formatDateTime`, and the label maps `KOS_TYPES`, `BOOKING_STATUS`, `WITHDRAWAL_STATUS`.
+
+In the console (`/console/...`), `formatDate` and `formatDateTime` switch to the compact `2026-12-06` / `2026-12-06 16:55` format, still in the visitor's time zone. The public site keeps `6 Des 2026`.
 
 The API sends timestamps in UTC (`"2026-12-06T09:55:35.000Z"`). `formatDate` and `formatDateTime` show them in the visitor's time zone. Date-only values (`"2026-12-06"`, e.g. booking start/end) are calendar dates and are shown as-is, with no time-zone shift. Always format dates through these helpers, never by slicing the string. A date the visitor picks (e.g. a booking start date) is sent as their local `YYYY-MM-DD`.
 
@@ -107,7 +123,7 @@ Icons: `@mui/icons-material` components, or the Material Icons font through `<Ic
 ## UI rules
 
 - **Theme** (`src/theme.js`): neutral greys, primary `#3c3c3c`, **no gradients**, `borderRadius: 4`, `spacing: 6` (so `p: 2` = 12px), Figtree font. TextFields default to `size="small"` and `fullWidth`. Cards default to outlined.
-- **Navbar, footer and console top bar** are black (`#111`). On the home page the navbar is transparent over the hero until you scroll 40px. The console sidebar is white, with dense items (36 px high, small margins); the active item is grey with bold text.
+- **Navbar, footer and console footer** are black (`#111`). On the home page the navbar is transparent over the hero until you scroll 40px. The console sidebar is white, with dense items (36 px high, small margins); the active item is grey with bold text.
 - **Loading:** use skeletons the same size as the real content, never spinners. Tables keep their real header and use `<SkeletonRows columns={n} />` in the body.
 - **Lists:** always paged (see [Lists are always paged](#lists-are-always-paged)). Console tables and grids use numbered pages. Public and seeker card lists use infinite scroll, and reviews use a "Lihat ulasan lainnya" button.
 - **Forms:** friendly and guided:

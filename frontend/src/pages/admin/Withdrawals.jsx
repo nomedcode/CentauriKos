@@ -1,19 +1,38 @@
 import { useState } from 'react'
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TableCell, TableRow, TextField, Typography } from '@mui/material'
 import { formatDateTime, post, rupiah, usePagedApi, useUrlFilters, WITHDRAWAL_STATUS } from '../../api'
 import { TablePaging } from '../../components/Paging'
+import { DataTable, EmptyRow, TableFilters, useTableSort } from '../../components/DataTable'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, PageTitle, WithdrawalStatus } from '../../components/Common'
 import { SkeletonRows } from '../../components/Skeletons'
 
 const PAGE_SIZE = 20
 
+// Requests waiting for a transfer are shown by default; "all" lists every status.
+const FILTERS = [
+  { key: 'owner', label: 'Pemilik' },
+  { key: 'bank', label: 'Rekening' },
+  { key: 'status', label: 'Status', options: [...Object.entries(WITHDRAWAL_STATUS).map(([value, s]) => [value, s.label]), ['all', 'Semua']] },
+]
+
+const COLUMNS = [
+  { key: 'createdAt', label: 'Tanggal' },
+  { key: 'owner', label: 'Pemilik' },
+  { key: 'amount', label: 'Nominal', align: 'right' },
+  { key: 'bank', label: 'Rekening Tujuan' },
+  { key: 'status', label: 'Status' },
+  { key: 'note', label: 'Keterangan' },
+  { label: '' },
+]
+
 export default function Withdrawals() {
   const toast = useToast()
   const [filters, setFilter] = useUrlFilters()
   // Requests waiting for a transfer are shown first; "all" lists every status.
   const status = filters.status || 'requested'
-  const { items, total, page, limit, setPage, loading, error, reload } = usePagedApi('admin/withdrawals/list', { status }, PAGE_SIZE)
+  const sorting = useTableSort(filters, setFilter, 'createdAt')
+  const { items, total, page, limit, setPage, loading, error, reload } = usePagedApi('admin/withdrawals/list', { ...filters, status }, PAGE_SIZE)
   const [dialog, setDialog] = useState(null)
   const [form, setForm] = useState({ transferRef: '', adminNote: '' })
 
@@ -36,51 +55,30 @@ export default function Withdrawals() {
   return (
     <Box>
       <PageTitle title="Penarikan Saldo" subtitle="Transfer manual ke rekening pemilik, lalu tandai sebagai sudah ditransfer." />
-      <TextField select label="Status" value={status} onChange={(e) => setFilter('status', e.target.value === 'requested' ? '' : e.target.value)} sx={{ maxWidth: 220, mb: 2 }}>
-        <MenuItem value="all">Semua</MenuItem>
-        {Object.entries(WITHDRAWAL_STATUS).map(([k, v]) => <MenuItem key={k} value={k}>{v.label}</MenuItem>)}
-      </TextField>
+      <TableFilters fields={FILTERS} values={{ ...filters, status }} onChange={(key, value) => setFilter(key, key === 'status' && value === 'requested' ? '' : value)} />
       <ErrorBox message={error} />
-      {(
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small" sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>Tanggal</TableCell>
-                <TableCell>Pemilik</TableCell>
-                <TableCell align="right">Nominal</TableCell>
-                <TableCell>Rekening Tujuan</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Keterangan</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {!items && <SkeletonRows columns={7} />}
-              {(items || []).map((w) => (
-                <TableRow key={w.id}>
-                  <TableCell>{formatDateTime(w.createdAt)}</TableCell>
-                  <TableCell>{w.ownerName}<br /><small>{w.ownerEmail}</small></TableCell>
-                  <TableCell align="right">{rupiah(w.amount)}</TableCell>
-                  <TableCell>{w.bankName} · {w.bankAccountNo}<br /><small>a.n. {w.bankAccountName}</small></TableCell>
-                  <TableCell><WithdrawalStatus status={w.status} /></TableCell>
-                  <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
-                  <TableCell align="right">
-                    {w.status === 'requested' && (
-                      <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-                        <Button size="small" color="error" onClick={() => open(w, 'rejected')}>Tolak</Button>
-                        <Button size="small" variant="contained" onClick={() => open(w, 'paid')}>Sudah Ditransfer</Button>
-                      </Stack>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {items && !items.length && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>Tidak ada data</TableCell></TableRow>}
-            </TableBody>
-          </Table>
-          <TablePaging total={total} page={page} limit={limit} onChange={setPage} />
-        </TableContainer>
-      )}
+      <DataTable columns={COLUMNS} {...sorting} dimmed={loading && !!items} footer={<TablePaging total={total} page={page} limit={limit} onChange={setPage} />}>
+        {!items && <SkeletonRows columns={COLUMNS.length} />}
+        {items?.map((w) => (
+          <TableRow key={w.id} hover>
+            <TableCell>{formatDateTime(w.createdAt)}</TableCell>
+            <TableCell>{w.ownerName}<br /><small>{w.ownerEmail}</small></TableCell>
+            <TableCell align="right">{rupiah(w.amount)}</TableCell>
+            <TableCell>{w.bankName} · {w.bankAccountNo}<br /><small>a.n. {w.bankAccountName}</small></TableCell>
+            <TableCell><WithdrawalStatus status={w.status} /></TableCell>
+            <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
+            <TableCell align="right">
+              {w.status === 'requested' && (
+                <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                  <Button size="small" color="error" onClick={() => open(w, 'rejected')}>Tolak</Button>
+                  <Button size="small" variant="contained" onClick={() => open(w, 'paid')}>Sudah Ditransfer</Button>
+                </Stack>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+        {items && !items.length && <EmptyRow columns={COLUMNS.length} text="Tidak ada data" />}
+      </DataTable>
       <Dialog open={!!dialog} onClose={() => setDialog(null)} fullWidth maxWidth="xs">
         <DialogTitle>{dialog?.action === 'paid' ? 'Konfirmasi Transfer' : 'Tolak Penarikan'}</DialogTitle>
         <DialogContent>

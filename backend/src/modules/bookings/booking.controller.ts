@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { todayUtc } from '#/helpers/date.ts'
 import { factory } from '#/helpers/factory.ts'
 import { readPage } from '#/helpers/pagination.ts'
+import { readSort } from '#/helpers/sorting.ts'
+import { readColumnFilters } from '#/helpers/column-filters.ts'
 import { queryInt, queryString } from '#/helpers/request.ts'
 import { optionalString, requiredInt, requiredString, validateJson } from '#/helpers/validation.ts'
 import { currentUser } from '#/middleware/require-role.ts'
@@ -10,6 +12,28 @@ import type { BookingStatus } from './booking.constants.ts'
 import { bookingService } from './booking.service.ts'
 
 const BOOKING_PAGE_SIZE = 20
+
+const BOOKING_SORT_COLUMNS = {
+  code: 'b.code',
+  kos: 'k.name',
+  room: 'r.name',
+  seeker: 's.name',
+  startDate: 'b.start_date',
+  months: 'b.months',
+  subtotal: 'b.subtotal',
+  total: 'b.total',
+  platformFee: 'b.platform_fee',
+  status: 'b.status',
+  createdAt: 'b.created_at',
+}
+// `status` has its own parameter (an exact status value), so it is not listed here.
+const BOOKING_FILTER_COLUMNS = {
+  code: { sql: 'b.code', match: 'contains' },
+  kos: { sql: 'k.name', match: 'contains' },
+  room: { sql: 'r.name', match: 'contains' },
+  seeker: { sql: 's.name', match: 'contains' },
+} as const
+const BOOKING_SORT = { defaultKey: 'createdAt', defaultDirection: 'desc', tiebreaker: 'b.id' } as const
 
 const createBookingSchema = z.object({
   roomTypeId: requiredInt('Tipe kamar', { min: 1 }),
@@ -40,7 +64,8 @@ export const list = factory.createHandlers(async (c) => {
     status: BOOKING_STATUSES.includes(status) ? status : null,
     kosId: kosId > 0 ? kosId : null,
     search: queryString(c, 'q'),
-  }, readPage(c, BOOKING_PAGE_SIZE))
+    columns: readColumnFilters(c, BOOKING_FILTER_COLUMNS),
+  }, readPage(c, BOOKING_PAGE_SIZE), readSort(c, BOOKING_SORT_COLUMNS, BOOKING_SORT))
   return c.json(bookings)
 })
 
