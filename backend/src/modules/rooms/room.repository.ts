@@ -4,13 +4,13 @@ import { OCCUPYING_STATUSES_SQL } from '#/modules/bookings/booking.constants.ts'
 /** A row of the `room_types` table. */
 export interface RoomType {
   id: number
-  kos_id: number
+  kosId: number
   name: string
   size: string | null
   description: string | null
-  price_monthly: number
-  total_units: number
-  is_deleted: number
+  priceMonthly: number
+  totalUnits: number
+  isDeleted: number
 }
 
 export interface RoomFields {

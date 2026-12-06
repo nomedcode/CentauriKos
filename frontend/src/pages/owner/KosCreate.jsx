@@ -20,8 +20,8 @@ function validate(step, form) {
     if (!form.type) errors.type = 'Pilih salah satu tipe kos'
   }
   if (step === 1) {
-    if (!form.region_code) errors.region_code = 'Lengkapi provinsi sampai kelurahan/desa'
-    if (form.postal_code && form.postal_code.length !== 5) errors.postal_code = 'Kode pos harus 5 digit'
+    if (!form.regionCode) errors.regionCode = 'Lengkapi provinsi sampai kelurahan/desa'
+    if (form.postalCode && form.postalCode.length !== 5) errors.postalCode = 'Kode pos harus 5 digit'
     if (!form.address.trim()) errors.address = 'Alamat jalan wajib diisi'
   }
   return errors

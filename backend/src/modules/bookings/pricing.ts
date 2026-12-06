@@ -1,9 +1,9 @@
 export interface Quote {
-  price_monthly: number
+  priceMonthly: number
   months: number
   subtotal: number
-  fee_percent: number
-  platform_fee: number
+  feePercent: number
+  platformFee: number
   total: number
 }
 
@@ -15,11 +15,11 @@ export function calculateQuote(priceMonthly: number, months: number, feePercent:
   const subtotal = priceMonthly * months
   const platformFee = Math.round((subtotal * feePercent) / 100)
   return {
-    price_monthly: priceMonthly,
+    priceMonthly,
     months,
     subtotal,
-    fee_percent: feePercent,
-    platform_fee: platformFee,
+    feePercent,
+    platformFee,
     total: subtotal + platformFee,
   }
 }

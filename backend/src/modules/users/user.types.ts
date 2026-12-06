@@ -8,12 +8,12 @@ export interface User {
   email: string
   phone: string | null
   avatar: string | null
-  password_hash: string
-  is_active: number
-  bank_name: string | null
-  bank_account_no: string | null
-  bank_account_name: string | null
-  created_at: string
+  passwordHash: string
+  isActive: number
+  bankName: string | null
+  bankAccountNo: string | null
+  bankAccountName: string | null
+  createdAt: Date
 }
 
 /** The user shape that is safe to send to the browser. */
@@ -24,8 +24,8 @@ export interface PublicUser {
   email: string
   phone: string | null
   avatar: string | null
-  bank_name: string | null
-  bank_account_no: string | null
-  bank_account_name: string | null
-  created_at: string
+  bankName: string | null
+  bankAccountNo: string | null
+  bankAccountName: string | null
+  createdAt: Date
 }

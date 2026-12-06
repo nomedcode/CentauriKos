@@ -11,7 +11,7 @@ import type { WithdrawalStatus } from './withdrawal.repository.ts'
 export interface OwnerBalance {
   earned: number
   withdrawn: number
-  pending_withdrawal: number
+  pendingWithdrawal: number
   balance: number
 }
 
@@ -30,25 +30,25 @@ async function getBalance(ownerId: number): Promise<OwnerBalance> {
   return {
     earned,
     withdrawn,
-    pending_withdrawal: pending,
+    pendingWithdrawal: pending,
     balance: earned - withdrawn - pending,
   }
 }
 
 async function getOwnerOverview(ownerId: number) {
-  const { min_withdrawal: minWithdrawal } = await settingsService.getSettings()
+  const { minWithdrawal } = await settingsService.getSettings()
   return {
     balance: await getBalance(ownerId),
-    min_withdrawal: minWithdrawal,
+    minWithdrawal,
     items: await withdrawalRepository.findForOwner(ownerId),
   }
 }
 
 async function request(owner: User, amount: number): Promise<void> {
-  if (!owner.bank_name || !owner.bank_account_no || !owner.bank_account_name) {
+  if (!owner.bankName || !owner.bankAccountNo || !owner.bankAccountName) {
     fail('Lengkapi data rekening bank terlebih dahulu', 422)
   }
-  const { min_withdrawal: minWithdrawal } = await settingsService.getSettings()
+  const { minWithdrawal } = await settingsService.getSettings()
   if (amount < minWithdrawal) {
     fail(`Minimal penarikan ${formatRupiah(minWithdrawal)}`, 422)
   }
@@ -62,9 +62,9 @@ async function request(owner: User, amount: number): Promise<void> {
     await withdrawalRepository.create({
       ownerId: owner.id,
       amount,
-      bankName: owner.bank_name!,
-      bankAccountNo: owner.bank_account_no!,
-      bankAccountName: owner.bank_account_name!,
+      bankName: owner.bankName!,
+      bankAccountNo: owner.bankAccountNo!,
+      bankAccountName: owner.bankAccountName!,
     })
   })
 }

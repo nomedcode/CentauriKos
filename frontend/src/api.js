@@ -25,9 +25,9 @@ export async function api(path, { method = 'GET', body, params } = {}) {
 export const post = (path, body = {}) => api(path, { method: 'POST', body })
 
 // Uploads an image straight to storage (S3 presigned POST, or the dev server) and returns its key.
-// purpose: 'avatar' or 'kos_photo' (needs extra.kos_id).
+// purpose: 'avatar' or 'kos_photo' (needs extra.kosId).
 export async function uploadImage(file, purpose, extra = {}) {
-  const target = await post('uploads/presign', { purpose, content_type: file.type, size: file.size, ...extra })
+  const target = await post('uploads/presign', { purpose, contentType: file.type, size: file.size, ...extra })
   const form = new FormData()
   Object.entries(target.fields).forEach(([key, value]) => form.append(key, value))
   form.append('file', file)
@@ -60,9 +60,18 @@ export function useApi(path, params) {
 export const percent = (n) => new Intl.NumberFormat('id-ID').format(n || 0) + '%'
 export const rupiah = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(n || 0)
 
-export const formatDate = (s) => s ? new Date(s.replace(' ', 'T')).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'
+// The API sends timestamps as ISO UTC ("2026-12-06T09:55:35.000Z"); they are shown in the visitor's time zone.
+// Plain dates ("2026-12-06", e.g. start_date) are calendar dates and are shown as-is, without time zone shifts.
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+const DATE_FORMAT = { day: 'numeric', month: 'short', year: 'numeric' }
 
-export const formatDateTime = (s) => s ? new Date(s.replace(' ', 'T')).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'
+export const formatDate = (s) => {
+  if (!s) return '-'
+  if (DATE_ONLY.test(s)) return new Date(s + 'T00:00:00Z').toLocaleDateString('id-ID', { ...DATE_FORMAT, timeZone: 'UTC' })
+  return new Date(s).toLocaleDateString('id-ID', DATE_FORMAT)
+}
+
+export const formatDateTime = (s) => s ? new Date(s).toLocaleString('id-ID', { ...DATE_FORMAT, hour: '2-digit', minute: '2-digit' }) : '-'
 
 export const KOS_TYPES = { putra: 'Putra', putri: 'Putri', campur: 'Campur' }
 

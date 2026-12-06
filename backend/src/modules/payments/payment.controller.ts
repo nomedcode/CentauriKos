@@ -5,19 +5,19 @@ import { currentUser } from '#/middleware/require-role.ts'
 import { paymentService } from './payment.service.ts'
 
 const bookingIdSchema = z.object({
-  booking_id: requiredInt('booking_id', { min: 1 }),
+  bookingId: requiredInt('bookingId', { min: 1 }),
 })
 
 export const create = factory.createHandlers(validateJson(bookingIdSchema), async (c) => {
-  return c.json(await paymentService.create(currentUser(c), c.req.valid('json').booking_id))
+  return c.json(await paymentService.create(currentUser(c), c.req.valid('json').bookingId))
 })
 
 export const reconcile = factory.createHandlers(validateJson(bookingIdSchema), async (c) => {
-  return c.json(await paymentService.reconcile(currentUser(c), c.req.valid('json').booking_id))
+  return c.json(await paymentService.reconcile(currentUser(c), c.req.valid('json').bookingId))
 })
 
 export const payDemo = factory.createHandlers(validateJson(bookingIdSchema), async (c) => {
-  return c.json(await paymentService.payDemo(currentUser(c), c.req.valid('json').booking_id))
+  return c.json(await paymentService.payDemo(currentUser(c), c.req.valid('json').bookingId))
 })
 
 /** DOKU server-to-server callback. Responds in DOKU's SNAP format. */

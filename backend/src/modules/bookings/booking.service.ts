@@ -1,5 +1,5 @@
 import { transaction } from '#/db/query.ts'
-import { addDays, addMonths, compactDateInJakarta, isValidDate, todayInJakarta } from '#/helpers/date.ts'
+import { addDays, addMonths, compactDate, isValidDate, todayUtc } from '#/helpers/date.ts'
 import { fail } from '#/helpers/http-error.ts'
 import { randomHex } from '#/helpers/random.ts'
 import { formatPayment } from '#/modules/payments/payment.presenter.ts'
@@ -42,8 +42,8 @@ async function findForUser(bookingId: number, user: User): Promise<BookingDetail
   const isAllowed =
     booking !== null &&
     (user.role === 'admin' ||
-      (user.role === 'seeker' && booking.seeker_id === user.id) ||
-      (user.role === 'owner' && booking.owner_id === user.id))
+      (user.role === 'seeker' && booking.seekerId === user.id) ||
+      (user.role === 'owner' && booking.ownerId === user.id))
   if (!booking || !isAllowed) {
     fail('Booking tidak ditemukan', 404)
   }
@@ -85,25 +85,27 @@ async function getQuote(roomTypeId: number, months: number, startDate: string) {
     fail('Tanggal mulai tidak valid', 422)
   }
 
-  const { platform_fee_percent: feePercent } = await settingsService.getSettings()
+  const { platformFeePercent: feePercent } = await settingsService.getSettings()
   return {
-    ...calculateQuote(room.price_monthly, months, feePercent),
-    start_date: startDate,
-    end_date: addMonths(startDate, months),
+    ...calculateQuote(room.priceMonthly, months, feePercent),
+    startDate,
+    endDate: addMonths(startDate, months),
   }
 }
 
 /** A unique-enough booking code, e.g. "KS260131A1B2C3D4". */
 function generateBookingCode(): string {
-  return 'KS' + compactDateInJakarta() + randomHex(4).toUpperCase()
+  return 'KS' + compactDate() + randomHex(4).toUpperCase()
 }
 
 async function create(seeker: User, input: CreateBookingInput): Promise<FormattedBooking> {
-  const today = todayInJakarta()
   if (!isValidDate(input.startDate)) {
     fail('Tanggal mulai tidak valid', 422)
   }
-  if (input.startDate < today || input.startDate > addDays(today, MAX_START_DAYS_AHEAD)) {
+  // The start date is the visitor's local calendar date. Their "today" can be one day
+  // behind UTC (time zones down to UTC-12), so yesterday in UTC is still accepted.
+  const today = todayUtc()
+  if (input.startDate < addDays(today, -1) || input.startDate > addDays(today, MAX_START_DAYS_AHEAD)) {
     fail(`Tanggal mulai harus antara hari ini dan ${MAX_START_DAYS_AHEAD} hari ke depan`, 422)
   }
 
@@ -114,24 +116,24 @@ async function create(seeker: User, input: CreateBookingInput): Promise<Formatte
   if ((await roomService.availableUnits(room)) < 1) {
     fail('Kamar tipe ini sedang penuh', 409)
   }
-  if (await bookingRepository.hasActiveRequest(seeker.id, room.kos_id)) {
+  if (await bookingRepository.hasActiveRequest(seeker.id, room.kosId)) {
     fail('Anda masih memiliki pengajuan aktif di kos ini', 409)
   }
 
-  const { platform_fee_percent: feePercent } = await settingsService.getSettings()
-  const quote = calculateQuote(room.price_monthly, input.months, feePercent)
+  const { platformFeePercent: feePercent } = await settingsService.getSettings()
+  const quote = calculateQuote(room.priceMonthly, input.months, feePercent)
   const bookingId = await bookingRepository.create({
     code: generateBookingCode(),
     seekerId: seeker.id,
-    kosId: room.kos_id,
+    kosId: room.kosId,
     roomTypeId: room.id,
     startDate: input.startDate,
     months: input.months,
     endDate: addMonths(input.startDate, input.months),
-    priceMonthly: quote.price_monthly,
+    priceMonthly: quote.priceMonthly,
     subtotal: quote.subtotal,
-    feePercent: quote.fee_percent,
-    platformFee: quote.platform_fee,
+    feePercent: quote.feePercent,
+    platformFee: quote.platformFee,
     total: quote.total,
     note: input.note,
   })
@@ -139,7 +141,7 @@ async function create(seeker: User, input: CreateBookingInput): Promise<Formatte
   return findFormattedForUser(bookingId, seeker)
 }
 
-/** Owner approves a pending booking; the seeker then has `payment_window_hours` to pay. */
+/** Owner approves a pending booking; the seeker then has `paymentWindowHours` to pay. */
 async function approve(owner: User, bookingId: number): Promise<FormattedBooking> {
   await findForUser(bookingId, owner)
 
@@ -148,11 +150,11 @@ async function approve(owner: User, bookingId: number): Promise<FormattedBooking
     if (booking?.status !== 'pending') {
       fail('Booking ini tidak menunggu persetujuan', 409)
     }
-    const room = await roomRepository.lockById(booking.room_type_id)
+    const room = await roomRepository.lockById(booking.roomTypeId)
     if (!room || (await roomService.availableUnits(room)) < 1) {
       fail('Tidak ada kamar tersisa untuk tipe ini', 409)
     }
-    const { payment_window_hours: hours } = await settingsService.getSettings()
+    const { paymentWindowHours: hours } = await settingsService.getSettings()
     await bookingRepository.approve(bookingId, Math.max(1, hours))
   })
 

@@ -4,13 +4,13 @@ export interface Review {
   id: number
   rating: number
   comment: string | null
-  created_at: string
+  createdAt: Date
 }
 
 export interface KosReview extends Review {
-  seeker_name: string
-  seeker_avatar: string | null
-  room_name: string
+  seekerName: string
+  seekerAvatar: string | null
+  roomName: string
 }
 
 export interface NewReview {

@@ -9,13 +9,13 @@ export interface KosCard {
   address: string
   city: string
   district: string | null
-  min_price: number
-  available_units?: number
+  minPrice: number
+  availableUnits?: number
   cover: string | null
   rating: number | null
-  review_count: number
+  reviewCount: number
   facilities: Pick<Facility, 'name' | 'icon'>[]
-  is_favorite: boolean
+  isFavorite: boolean
 }
 
 function toRating(rating: string | null): number | null {
@@ -30,13 +30,13 @@ export function toSearchCard(row: SearchRow, facilities: Pick<Facility, 'name' |
     address: row.address,
     city: row.city,
     district: row.district,
-    min_price: Number(row.min_price),
-    available_units: Math.max(0, Number(row.available_units)),
+    minPrice: Number(row.minPrice),
+    availableUnits: Math.max(0, Number(row.availableUnits)),
     cover: row.cover,
     rating: toRating(row.rating),
-    review_count: Number(row.review_count),
+    reviewCount: Number(row.reviewCount),
     facilities,
-    is_favorite: Boolean(row.is_favorite),
+    isFavorite: Boolean(row.isFavorite),
   }
 }
 
@@ -48,11 +48,11 @@ export function toFavoriteCard(row: FavoriteKosRow): KosCard {
     address: row.address,
     city: row.city,
     district: row.district,
-    min_price: Number(row.min_price ?? 0),
+    minPrice: Number(row.minPrice ?? 0),
     cover: row.cover,
     rating: toRating(row.rating),
-    review_count: Number(row.review_count),
+    reviewCount: Number(row.reviewCount),
     facilities: [],
-    is_favorite: true,
+    isFavorite: true,
   }
 }

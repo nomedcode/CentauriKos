@@ -15,8 +15,8 @@ const requestSchema = z.object({
 const processSchema = z.object({
   id: requiredInt('id', { min: 1 }),
   action: requiredString('action', 10),
-  transfer_ref: optionalString('No. referensi transfer', 100),
-  admin_note: optionalString('Catatan', 500),
+  transferRef: optionalString('No. referensi transfer', 100),
+  adminNote: optionalString('Catatan', 500),
 })
 
 export const ownerOverview = factory.createHandlers(async (c) => {
@@ -38,8 +38,8 @@ export const process = factory.createHandlers(validateJson(processSchema), async
   await withdrawalService.process({
     id: input.id,
     action: input.action,
-    transferRef: input.transfer_ref,
-    adminNote: input.admin_note,
+    transferRef: input.transferRef,
+    adminNote: input.adminNote,
   })
   return c.json({ ok: true })
 })

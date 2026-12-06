@@ -5,7 +5,7 @@ import { currentUser } from '#/middleware/require-role.ts'
 import { favoriteService } from './favorite.service.ts'
 
 const toggleSchema = z.object({
-  kos_id: requiredInt('kos_id', { min: 1 }),
+  kosId: requiredInt('kosId', { min: 1 }),
 })
 
 export const list = factory.createHandlers(async (c) => {
@@ -13,6 +13,6 @@ export const list = factory.createHandlers(async (c) => {
 })
 
 export const toggle = factory.createHandlers(validateJson(toggleSchema), async (c) => {
-  const isFavorite = await favoriteService.toggle(currentUser(c).id, c.req.valid('json').kos_id)
-  return c.json({ is_favorite: isFavorite })
+  const isFavorite = await favoriteService.toggle(currentUser(c).id, c.req.valid('json').kosId)
+  return c.json({ isFavorite })
 })

@@ -15,7 +15,7 @@ export default function Users() {
   const toggle = async (u) => {
     try {
       await post('admin/users/toggle', { id: u.id })
-      toast(u.is_active ? 'Akun dinonaktifkan' : 'Akun diaktifkan')
+      toast(u.isActive ? 'Akun dinonaktifkan' : 'Akun diaktifkan')
       reload()
     } catch (e) {
       toast(e.message, 'error')
@@ -55,9 +55,9 @@ export default function Users() {
                   <TableCell>{u.email}</TableCell>
                   <TableCell>{u.phone}</TableCell>
                   <TableCell>{ROLES[u.role]}</TableCell>
-                  <TableCell>{formatDate(u.created_at)}</TableCell>
-                  <TableCell><Chip size="small" variant="outlined" color={u.is_active ? 'success' : 'default'} label={u.is_active ? 'Aktif' : 'Nonaktif'} /></TableCell>
-                  <TableCell align="right">{u.role !== 'admin' && <Button size="small" color={u.is_active ? 'error' : 'primary'} onClick={() => toggle(u)}>{u.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button>}</TableCell>
+                  <TableCell>{formatDate(u.createdAt)}</TableCell>
+                  <TableCell><Chip size="small" variant="outlined" color={u.isActive ? 'success' : 'default'} label={u.isActive ? 'Aktif' : 'Nonaktif'} /></TableCell>
+                  <TableCell align="right">{u.role !== 'admin' && <Button size="small" color={u.isActive ? 'error' : 'primary'} onClick={() => toggle(u)}>{u.isActive ? 'Nonaktifkan' : 'Aktifkan'}</Button>}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

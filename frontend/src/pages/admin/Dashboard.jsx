@@ -15,11 +15,11 @@ export default function AdminDashboard() {
           <StatCard icon="home_work" label="Pemilik kos" value={data.owners} />
           <StatCard icon="person_search" label="Pencari kos" value={data.seekers} />
           <StatCard icon="apartment" label="Kos aktif" value={data.kos} />
-          <StatCard icon="receipt_long" label="Booking lunas" value={data.paid_bookings} />
+          <StatCard icon="receipt_long" label="Booking lunas" value={data.paidBookings} />
           <StatCard icon="payments" label="Total transaksi" value={rupiah(data.gmv)} />
-          <StatCard icon="savings" label="Pendapatan platform fee" value={rupiah(data.fee_revenue)} />
-          <StatCard icon="pending_actions" label="Penarikan menunggu" value={data.pending_withdrawals} />
-          <StatCard icon="account_balance" label="Nominal penarikan menunggu" value={rupiah(data.pending_withdrawal_amount)} />
+          <StatCard icon="savings" label="Pendapatan platform fee" value={rupiah(data.feeRevenue)} />
+          <StatCard icon="pending_actions" label="Penarikan menunggu" value={data.pendingWithdrawals} />
+          <StatCard icon="account_balance" label="Nominal penarikan menunggu" value={rupiah(data.pendingWithdrawalAmount)} />
         </Box>
       )}
     </Container>

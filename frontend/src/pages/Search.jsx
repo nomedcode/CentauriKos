@@ -85,8 +85,8 @@ export default function Search() {
         {Object.entries(KOS_TYPES).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
       </TextField>
       <Stack direction="row" spacing={1}>
-        <TextField label="Harga min" type="number" defaultValue={filters.min_price || ''} key={'min' + (filters.min_price || '')} onBlur={(e) => e.target.value !== (filters.min_price || '') && set('min_price', e.target.value)} />
-        <TextField label="Harga maks" type="number" defaultValue={filters.max_price || ''} key={'max' + (filters.max_price || '')} onBlur={(e) => e.target.value !== (filters.max_price || '') && set('max_price', e.target.value)} />
+        <TextField label="Harga min" type="number" defaultValue={filters.minPrice || ''} key={'min' + (filters.minPrice || '')} onBlur={(e) => e.target.value !== (filters.minPrice || '') && set('minPrice', e.target.value)} />
+        <TextField label="Harga maks" type="number" defaultValue={filters.maxPrice || ''} key={'max' + (filters.maxPrice || '')} onBlur={(e) => e.target.value !== (filters.maxPrice || '') && set('maxPrice', e.target.value)} />
       </Stack>
       <FormControlLabel control={<Checkbox checked={filters.available === '1'} onChange={(e) => set('available', e.target.checked ? '1' : '')} />} label="Hanya yang masih tersedia" />
       <Box>

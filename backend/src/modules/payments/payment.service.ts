@@ -1,6 +1,5 @@
 import { isDemoMode, isDokuConfigured } from '#/config/features.ts'
 import { transaction } from '#/db/query.ts'
-import { parseSqlDateTime, toSqlDateTime } from '#/helpers/date.ts'
 import { fail } from '#/helpers/http-error.ts'
 import { expireOverdueBookings } from '#/modules/bookings/booking-expiry.ts'
 import { bookingRepository } from '#/modules/bookings/booking.repository.ts'
@@ -65,7 +64,7 @@ async function create(seeker: User, bookingId: number) {
       return existing
     }
 
-    const paymentDue = parseSqlDateTime(booking.payment_due_at!)
+    const paymentDue = booking.paymentDueAt!
     const qrExpiry = new Date(Math.min(Date.now() + QR_VALIDITY_SECONDS * 1000, paymentDue.getTime()))
     if (qrExpiry.getTime() - Date.now() < MIN_QR_LIFETIME_MS) {
       fail('Batas waktu pembayaran sudah habis', 409)
@@ -81,7 +80,7 @@ async function create(seeker: User, bookingId: number) {
       referenceNo: qr.referenceNo,
       qrContent: qr.qrContent,
       amount: booking.total,
-      expiresAt: toSqlDateTime(qrExpiry),
+      expiresAt: qrExpiry,
     })
     return (await paymentRepository.findById(paymentId))!
   })
@@ -101,7 +100,7 @@ async function reconcile(user: User, bookingId: number) {
 
   const booking = await bookingService.findForUser(bookingId, user)
   return {
-    booking_status: booking.status,
+    bookingStatus: booking.status,
     payment: formatPayment(await paymentRepository.findLatestForBooking(bookingId)),
   }
 }
@@ -125,7 +124,7 @@ function collectReferences(body: Record<string, any>, query: Record<string, stri
     body.partnerReferenceNo,
     body.originalReferenceNo,
     body.referenceNo,
-    body.order?.invoice_number,
+    body.order?.invoiceNumber,
     body.INVOICE,
     body.REFERENCEID,
     query.INVOICE,

@@ -9,10 +9,10 @@ import { withdrawalService } from '#/modules/withdrawals/withdrawal.service.ts'
 async function getOwnerStats(ownerId: number) {
   await expireOverdueBookings()
   return {
-    kos_count: await propertyRepository.countForOwner(ownerId),
-    total_units: await roomRepository.countTotalUnitsForOwner(ownerId),
-    occupied_units: await bookingRepository.countOwnerOccupiedUnits(ownerId),
-    pending_bookings: await bookingRepository.countOwnerPending(ownerId),
+    kosCount: await propertyRepository.countForOwner(ownerId),
+    totalUnits: await roomRepository.countTotalUnitsForOwner(ownerId),
+    occupiedUnits: await bookingRepository.countOwnerOccupiedUnits(ownerId),
+    pendingBookings: await bookingRepository.countOwnerPending(ownerId),
     ...(await withdrawalService.getBalance(ownerId)),
   }
 }
@@ -22,11 +22,11 @@ async function getAdminStats() {
     owners: await userRepository.countByRole('owner'),
     seekers: await userRepository.countByRole('seeker'),
     kos: await propertyRepository.countActive(),
-    paid_bookings: await bookingRepository.countPaid(),
+    paidBookings: await bookingRepository.countPaid(),
     gmv: await bookingRepository.sumPaidTotal(),
-    fee_revenue: await bookingRepository.sumPaidPlatformFee(),
-    pending_withdrawals: await withdrawalRepository.countRequested(),
-    pending_withdrawal_amount: await withdrawalRepository.sumRequested(),
+    feeRevenue: await bookingRepository.sumPaidPlatformFee(),
+    pendingWithdrawals: await withdrawalRepository.countRequested(),
+    pendingWithdrawalAmount: await withdrawalRepository.sumRequested(),
   }
 }
 

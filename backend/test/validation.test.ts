@@ -8,7 +8,7 @@ const schema = z.object({
   note: optionalString('Catatan', 3),
   months: requiredInt('Durasi', { min: 1, max: 12 }),
   page: optionalInt('Halaman', { min: 1 }),
-  ids: idList(),
+  ids: idList('Fasilitas'),
 })
 
 function errorMessage(value: unknown): string {
@@ -24,7 +24,7 @@ function errorMessage(value: unknown): string {
 
 describe('validation helpers', () => {
   it('parses and normalises valid input', () => {
-    expect(parseOrFail(schema, { name: '  Budi ', note: '', months: '3', ids: ['1', 2, 'x', 2, -1] })).toEqual({
+    expect(parseOrFail(schema, { name: '  Budi ', note: '', months: 3, ids: [1, 2, 2] })).toEqual({
       name: 'Budi',
       note: null,
       months: 3,
@@ -33,7 +33,17 @@ describe('validation helpers', () => {
     })
   })
 
-  it('reports Indonesian messages like the PHP helpers', () => {
+  it('treats missing and null optional fields as empty', () => {
+    expect(parseOrFail(schema, { name: 'Budi', note: null, months: 1, page: null })).toEqual({
+      name: 'Budi',
+      note: null,
+      months: 1,
+      page: null,
+      ids: [],
+    })
+  })
+
+  it('reports Indonesian messages', () => {
     expect(errorMessage({ months: 1 })).toBe('Nama wajib diisi')
     expect(errorMessage({ name: 'Panjang sekali', months: 1 })).toBe('Nama maksimal 5 karakter')
     expect(errorMessage({ name: 'Budi', note: 'abcd', months: 1 })).toBe('Catatan maksimal 3 karakter')
@@ -41,6 +51,10 @@ describe('validation helpers', () => {
     expect(errorMessage({ name: 'Budi', months: 'tiga' })).toBe('Durasi harus berupa angka')
     expect(errorMessage({ name: 'Budi', months: 13 })).toBe('Durasi di luar batas yang diizinkan')
     expect(errorMessage({ name: 'Budi', months: 1.5 })).toBe('Durasi harus berupa angka')
+    expect(errorMessage({ name: 'Budi', months: '3' })).toBe('Durasi harus berupa angka')
+    expect(errorMessage({ name: '   ', months: 1 })).toBe('Nama wajib diisi')
+    expect(errorMessage({ name: 42, months: 1 })).toBe('Nama harus berupa teks')
+    expect(errorMessage({ name: 'Budi', months: 1, ids: ['1'] })).toBe('Fasilitas tidak valid')
   })
 
   it('counts characters, not UTF-16 units', () => {

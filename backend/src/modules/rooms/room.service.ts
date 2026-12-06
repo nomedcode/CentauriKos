@@ -6,7 +6,7 @@ import type { RoomFields, RoomType } from './room.repository.ts'
 /** Units of a room type that are still free to book. */
 async function availableUnits(room: RoomType): Promise<number> {
   const occupied = await roomRepository.countOccupiedUnits(room.id)
-  return Math.max(0, room.total_units - occupied)
+  return Math.max(0, room.totalUnits - occupied)
 }
 
 /** Creates a room type (when `roomId` is null) or updates one. Returns the room id. */

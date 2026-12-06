@@ -9,7 +9,7 @@ import { PageTitle, UserAvatar } from '../components/Common'
 export default function Profile() {
   const { user, setUser } = useAuth()
   const toast = useToast()
-  const [form, setForm] = useState({ name: user.name, phone: user.phone || '', current_password: '', new_password: '' })
+  const [form, setForm] = useState({ name: user.name, phone: user.phone || '', currentPassword: '', newPassword: '' })
   const [uploading, setUploading] = useState(false)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -17,7 +17,7 @@ export default function Profile() {
     e.preventDefault()
     try {
       setUser(await post('auth/profile', form))
-      setForm({ ...form, current_password: '', new_password: '' })
+      setForm({ ...form, currentPassword: '', newPassword: '' })
       toast('Profil disimpan')
     } catch (err) {
       toast(err.message, 'error')
@@ -58,8 +58,8 @@ export default function Profile() {
           <TextField label="Nama" required value={form.name} onChange={set('name')} />
           <TextField label="No. HP" required value={form.phone} onChange={set('phone')} />
           <Typography variant="subtitle2" sx={{ pt: 1 }}>Ganti kata sandi (opsional)</Typography>
-          <TextField label="Kata sandi saat ini" type="password" value={form.current_password} onChange={set('current_password')} />
-          <TextField label="Kata sandi baru" type="password" value={form.new_password} onChange={set('new_password')} />
+          <TextField label="Kata sandi saat ini" type="password" value={form.currentPassword} onChange={set('currentPassword')} />
+          <TextField label="Kata sandi baru" type="password" value={form.newPassword} onChange={set('newPassword')} />
           <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }}>Simpan</Button>
         </Stack>
       </Paper>

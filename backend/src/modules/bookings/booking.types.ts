@@ -4,40 +4,40 @@ import type { BookingStatus } from './booking.constants.ts'
 export interface Booking {
   id: number
   code: string
-  seeker_id: number
-  kos_id: number
-  room_type_id: number
-  start_date: string
+  seekerId: number
+  kosId: number
+  roomTypeId: number
+  startDate: string
   months: number
-  end_date: string
-  price_monthly: number
+  endDate: string
+  priceMonthly: number
   subtotal: number
-  fee_percent: string
-  platform_fee: number
+  feePercent: string
+  platformFee: number
   total: number
   status: BookingStatus
   note: string | null
-  reject_reason: string | null
-  approved_at: string | null
-  payment_due_at: string | null
-  paid_at: string | null
-  created_at: string
+  rejectReason: string | null
+  approvedAt: Date | null
+  paymentDueAt: Date | null
+  paidAt: Date | null
+  createdAt: Date
 }
 
 /** A booking joined with kos, room, seeker and owner details (see BOOKING_SELECT). */
 export interface BookingDetailRow extends Booking {
-  kos_name: string
-  kos_city: string
-  kos_address: string
-  owner_id: number
-  room_name: string
-  seeker_name: string
-  seeker_email: string
-  seeker_phone: string | null
-  owner_name: string
-  owner_phone: string | null
+  kosName: string
+  kosCity: string
+  kosAddress: string
+  ownerId: number
+  roomName: string
+  seekerName: string
+  seekerEmail: string
+  seekerPhone: string | null
+  ownerName: string
+  ownerPhone: string | null
   cover: string | null
-  review_id: number | null
+  reviewId: number | null
 }
 
 export interface NewBooking {

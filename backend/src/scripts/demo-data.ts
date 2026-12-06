@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execute, query, queryOne, queryValue } from '#/db/query.ts'
-import { addDays, addMonths, toSqlDateTime, todayInJakarta } from '#/helpers/date.ts'
+import { addDays, addMonths, compactDate, todayUtc } from '#/helpers/date.ts'
 import { hashPassword } from '#/helpers/password.ts'
 import { randomHex } from '#/helpers/random.ts'
 import { calculateQuote } from '#/modules/bookings/pricing.ts'
@@ -21,7 +21,7 @@ interface CatalogItem {
   city: string
   district: string
   type: 'putra' | 'putri' | 'campur'
-  price_monthly: number
+  priceMonthly: number
   facilities: string[]
   files: string[]
 }
@@ -111,13 +111,18 @@ const random = new SeededRandom(2027)
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** A DATETIME some days (and a few random minutes) in the past. */
-function daysAgo(days: number): string {
-  return toSqlDateTime(new Date(Date.now() - days * DAY_MS - random.int(0, 600) * 60 * 1000))
+/** A moment some days (and a few random minutes) in the past. */
+function daysAgo(days: number): Date {
+  return new Date(Date.now() - days * DAY_MS - random.int(0, 600) * 60 * 1000)
 }
 
-function bookingCode(dateTime: string): string {
-  return 'KS' + dateTime.slice(2, 10).replaceAll('-', '') + randomHex(4).toUpperCase()
+/** A moment on a calendar date, at the given UTC hour. */
+function atHour(date: string, hour: number): Date {
+  return new Date(`${date}T${String(hour).padStart(2, '0')}:00:00Z`)
+}
+
+function bookingCode(moment: Date): string {
+  return 'KS' + compactDate(moment) + randomHex(4).toUpperCase()
 }
 
 /** A random kelurahan code inside the given city and district names, or null. */
@@ -233,7 +238,7 @@ async function createRooms(kosId: number, basePrice: number): Promise<DemoRoom[]
 
 /** Paid past bookings (with payments and some reviews). Returns how many were created. */
 async function createPaidBookings(kosId: number, rooms: DemoRoom[], seekerIds: number[], feePercent: number): Promise<number> {
-  const today = todayInJakarta()
+  const today = todayUtc()
   const usedSeekers = new Set<number>()
   let created = 0
 
@@ -253,13 +258,13 @@ async function createPaidBookings(kosId: number, rooms: DemoRoom[], seekerIds: n
     }
 
     const quote = calculateQuote(room.price, months, feePercent)
-    const paidAt = toSqlDateTime(new Date(new Date(startDate + 'T00:00:00+07:00').getTime() - random.int(1, 5) * DAY_MS))
+    const paidAt = new Date(atHour(startDate, 3).getTime() - random.int(1, 5) * DAY_MS)
     const code = bookingCode(paidAt)
     const booking = await execute(
       `INSERT INTO bookings (code, seeker_id, kos_id, room_type_id, start_date, months, end_date, price_monthly, subtotal, fee_percent,
          platform_fee, total, status, approved_at, payment_due_at, paid_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?)`,
-      [code, seekerId, kosId, room.id, startDate, months, endDate, quote.price_monthly, quote.subtotal, quote.fee_percent, quote.platform_fee, quote.total, paidAt, paidAt, paidAt, paidAt],
+      [code, seekerId, kosId, room.id, startDate, months, endDate, quote.priceMonthly, quote.subtotal, quote.feePercent, quote.platformFee, quote.total, paidAt, paidAt, paidAt, paidAt],
     )
     created++
 
@@ -272,7 +277,7 @@ async function createPaidBookings(kosId: number, rooms: DemoRoom[], seekerIds: n
 
     if (random.chance(75)) {
       const rating = random.pick([5, 5, 5, 4, 4, 4, 3])
-      const reviewedAt = addDays(startDate, random.int(7, 30)) + ' 10:00:00'
+      const reviewedAt = atHour(addDays(startDate, random.int(7, 30)), 3)
       await execute('INSERT INTO reviews (booking_id, kos_id, seeker_id, rating, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
         booking.insertId,
         kosId,
@@ -288,7 +293,7 @@ async function createPaidBookings(kosId: number, rooms: DemoRoom[], seekerIds: n
 
 /** Open requests for the main demo owner, so the dashboard has something to act on. */
 async function createOpenRequests(mainOwnerId: number, seekerIds: number[], feePercent: number, paymentWindowHours: number): Promise<void> {
-  const rooms = await query<{ kos_id: number; room_id: number; price_monthly: number }>(
+  const rooms = await query<{ kosId: number; roomId: number; priceMonthly: number }>(
     `SELECT r.kos_id, r.id AS room_id, r.price_monthly
      FROM room_types r JOIN kos k ON k.id = r.kos_id
      WHERE k.owner_id = ? AND r.name = 'Standar'
@@ -301,8 +306,8 @@ async function createOpenRequests(mainOwnerId: number, seekerIds: number[], feeP
   for (const [index, room] of rooms.entries()) {
     const status = statuses[index]
     const seekerId = index === 1 ? seekerIds[0] : seekerIds[2 + index]
-    const quote = calculateQuote(room.price_monthly, 3, feePercent)
-    const startDate = addDays(todayInJakarta(), 7 + index * 5)
+    const quote = calculateQuote(room.priceMonthly, 3, feePercent)
+    const startDate = addDays(todayUtc(), 7 + index * 5)
     const isAwaitingPayment = status === 'awaiting_payment'
 
     await execute(
@@ -310,21 +315,21 @@ async function createOpenRequests(mainOwnerId: number, seekerIds: number[], feeP
          platform_fee, total, status, note, approved_at, payment_due_at)
        VALUES (?, ?, ?, ?, ?, 3, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        bookingCode(toSqlDateTime(now)),
+        bookingCode(now),
         seekerId,
-        room.kos_id,
-        room.room_id,
+        room.kosId,
+        room.roomId,
         startDate,
         addMonths(startDate, 3),
-        quote.price_monthly,
+        quote.priceMonthly,
         quote.subtotal,
-        quote.fee_percent,
-        quote.platform_fee,
+        quote.feePercent,
+        quote.platformFee,
         quote.total,
         status,
         random.pick(['Saya karyawan, rencana masuk awal bulan.', 'Apakah bisa survei dulu hari Sabtu?', null]),
-        isAwaitingPayment ? toSqlDateTime(now) : null,
-        isAwaitingPayment ? toSqlDateTime(new Date(now.getTime() + paymentWindowHours * 3600 * 1000)) : null,
+        isAwaitingPayment ? now : null,
+        isAwaitingPayment ? new Date(now.getTime() + paymentWindowHours * 3600 * 1000) : null,
       ],
     )
   }
@@ -335,14 +340,14 @@ async function createPaidWithdrawal(ownerId: number): Promise<void> {
   if (balance <= 1_000_000) {
     return
   }
-  const owner = await queryOne<{ bank_name: string; bank_account_no: string; bank_account_name: string }>(
+  const owner = await queryOne<{ bankName: string; bankAccountNo: string; bankAccountName: string }>(
     'SELECT bank_name, bank_account_no, bank_account_name FROM users WHERE id = ?',
     [ownerId],
   )
   await execute(
     `INSERT INTO withdrawals (owner_id, amount, bank_name, bank_account_no, bank_account_name, status, transfer_ref, created_at, processed_at)
      VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?)`,
-    [ownerId, 1_000_000, owner!.bank_name, owner!.bank_account_no, owner!.bank_account_name, 'TRF' + random.int(100_000, 999_999), daysAgo(10), daysAgo(9)],
+    [ownerId, 1_000_000, owner!.bankName, owner!.bankAccountNo, owner!.bankAccountName, 'TRF' + random.int(100_000, 999_999), daysAgo(10), daysAgo(9)],
   )
 }
 
@@ -366,13 +371,13 @@ export async function seedDemoData(demoDir: string): Promise<void> {
     usedNames.add(name)
 
     const kosId = await createKos(item, ownerIds[index % ownerIds.length], name, demoDir, facilityIds)
-    const rooms = await createRooms(kosId, item.price_monthly)
+    const rooms = await createRooms(kosId, item.priceMonthly)
     if (random.chance(80)) {
-      paidBookings += await createPaidBookings(kosId, rooms, seekerIds, settings.platform_fee_percent)
+      paidBookings += await createPaidBookings(kosId, rooms, seekerIds, settings.platformFeePercent)
     }
   }
 
-  await createOpenRequests(ownerIds[0], seekerIds, settings.platform_fee_percent, settings.payment_window_hours)
+  await createOpenRequests(ownerIds[0], seekerIds, settings.platformFeePercent, settings.paymentWindowHours)
   await createPaidWithdrawal(ownerIds[0])
 
   console.log(

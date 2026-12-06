@@ -42,9 +42,9 @@ async function search(filters: SearchFilters, { page, limit }: SearchPage) {
 
   const facilitiesByKos = new Map<number, Pick<Facility, 'name' | 'icon'>[]>()
   for (const facility of await facilityRepository.findForKosList(rows.map((row) => row.id))) {
-    const list = facilitiesByKos.get(facility.kos_id) ?? []
+    const list = facilitiesByKos.get(facility.kosId) ?? []
     list.push({ name: facility.name, icon: facility.icon })
-    facilitiesByKos.set(facility.kos_id, list)
+    facilitiesByKos.set(facility.kosId, list)
   }
 
   return {
@@ -61,9 +61,9 @@ async function search(filters: SearchFilters, { page, limit }: SearchPage) {
  */
 async function getDetail(id: number, viewer: User | null) {
   const kos = await propertyRepository.findWithOwner(id)
-  const isOwner = kos !== null && viewer !== null && kos.owner_id === viewer.id
+  const isOwner = kos !== null && viewer !== null && kos.ownerId === viewer.id
   const isAdmin = viewer?.role === 'admin'
-  const isPublic = kos !== null && kos.status === 'active' && Boolean(kos.owner_active)
+  const isPublic = kos !== null && kos.status === 'active' && Boolean(kos.ownerActive)
   if (!kos || (!isOwner && !isAdmin && !isPublic)) {
     fail('Kos tidak ditemukan', 404)
   }
@@ -75,9 +75,9 @@ async function getDetail(id: number, viewer: User | null) {
       name: room.name,
       size: room.size,
       description: room.description,
-      price_monthly: room.price_monthly,
-      total_units: room.total_units,
-      available_units: await roomService.availableUnits(room),
+      priceMonthly: room.priceMonthly,
+      totalUnits: room.totalUnits,
+      availableUnits: await roomService.availableUnits(room),
     })
   }
 
@@ -86,10 +86,10 @@ async function getDetail(id: number, viewer: User | null) {
 
   return {
     id: kos.id,
-    owner_id: kos.owner_id,
-    owner_name: kos.owner_name,
-    owner_avatar: kos.owner_avatar,
-    owner_since: kos.owner_since,
+    ownerId: kos.ownerId,
+    ownerName: kos.ownerName,
+    ownerAvatar: kos.ownerAvatar,
+    ownerSince: kos.ownerSince,
     name: kos.name,
     type: kos.type,
     description: kos.description,
@@ -99,16 +99,16 @@ async function getDetail(id: number, viewer: User | null) {
     city: kos.city,
     district: kos.district,
     village: kos.village,
-    postal_code: kos.postal_code,
-    region_code: kos.region_code,
+    postalCode: kos.postalCode,
+    regionCode: kos.regionCode,
     status: kos.status,
     photos: await photoRepository.findForKos(id),
     facilities: await facilityRepository.findForKos(id),
     rooms,
     reviews,
     rating: reviews.length > 0 ? Math.round((ratingSum / reviews.length) * 10) / 10 : null,
-    review_count: reviews.length,
-    is_favorite: viewer ? await favoriteRepository.exists(viewer.id, id) : false,
+    reviewCount: reviews.length,
+    isFavorite: viewer ? await favoriteRepository.exists(viewer.id, id) : false,
   }
 }
 
@@ -117,14 +117,14 @@ async function listCities() {
   return cities.map((city) => ({
     city: city.city,
     count: Number(city.count),
-    min_price: Number(city.min_price),
+    minPrice: Number(city.minPrice),
     cover: city.cover,
   }))
 }
 
 async function listForOwner(ownerId: number) {
   const items = await propertyRepository.findAllForOwner(ownerId)
-  return items.map((item) => ({ ...item, min_price: Number(item.min_price ?? 0) }))
+  return items.map((item) => ({ ...item, minPrice: Number(item.minPrice ?? 0) }))
 }
 
 /** Creates (when `input.id` is null) or updates an owner's kos. Returns the kos id. */

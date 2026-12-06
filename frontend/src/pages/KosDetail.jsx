@@ -16,21 +16,21 @@ const today = () => new Date().toLocaleDateString('en-CA')
 
 function BookingDialog({ room, onClose }) {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ start_date: today(), months: 1, note: '' })
+  const [form, setForm] = useState({ startDate: today(), months: 1, note: '' })
   const [quote, setQuote] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!room) return
-    api('bookings/quote', { params: { room_type_id: room.id, months: form.months, start_date: form.start_date } }).then(setQuote).catch(() => setQuote(null))
-  }, [room, form.months, form.start_date])
+    api('bookings/quote', { params: { roomTypeId: room.id, months: form.months, startDate: form.startDate } }).then(setQuote).catch(() => setQuote(null))
+  }, [room, form.months, form.startDate])
 
   const submit = async () => {
     setSaving(true)
     setError('')
     try {
-      const b = await post('bookings/create', { ...form, room_type_id: room.id })
+      const b = await post('bookings/create', { ...form, roomTypeId: room.id })
       navigate(`/bookings/${b.id}`)
     } catch (e) {
       setError(e.message)
@@ -44,7 +44,7 @@ function BookingDialog({ room, onClose }) {
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {error && <Alert severity="error">{error}</Alert>}
-          <TextField type="date" label="Tanggal mulai" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today() } }} />
+          <TextField type="date" label="Tanggal mulai" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today() } }} />
           <TextField select label="Durasi sewa" value={form.months} onChange={(e) => setForm({ ...form, months: e.target.value })}>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <MenuItem key={m} value={m}>{m} bulan</MenuItem>)}
           </TextField>
@@ -52,11 +52,11 @@ function BookingDialog({ room, onClose }) {
           {quote && (
             <Paper variant="outlined" sx={{ p: 2 }}>
               <Stack spacing={0.75}>
-                <Row label={`${rupiah(quote.price_monthly)} × ${quote.months} bulan`} value={rupiah(quote.subtotal)} />
-                <Row label={`Biaya layanan (${percent(quote.fee_percent)})`} value={rupiah(quote.platform_fee)} />
+                <Row label={`${rupiah(quote.priceMonthly)} × ${quote.months} bulan`} value={rupiah(quote.subtotal)} />
+                <Row label={`Biaya layanan (${percent(quote.feePercent)})`} value={rupiah(quote.platformFee)} />
                 <Divider />
                 <Row label={<b>Total</b>} value={<b>{rupiah(quote.total)}</b>} />
-                <Typography variant="caption" color="text.secondary">Sampai {formatDate(quote.end_date)}. Pembayaran dilakukan setelah pemilik menyetujui pengajuan.</Typography>
+                <Typography variant="caption" color="text.secondary">Sampai {formatDate(quote.endDate)}. Pembayaran dilakukan setelah pemilik menyetujui pengajuan.</Typography>
               </Stack>
             </Paper>
           )}
@@ -144,9 +144,9 @@ export default function KosDetail() {
   const toggleFavorite = async () => {
     if (!user) return openAuth('login')
     try {
-      const res = await post('favorites/toggle', { kos_id: kos.id })
-      setData({ ...kos, is_favorite: res.is_favorite })
-      toast(res.is_favorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit')
+      const res = await post('favorites/toggle', { kosId: kos.id })
+      setData({ ...kos, isFavorite: res.isFavorite })
+      toast(res.isFavorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit')
     } catch (e) {
       toast(e.message, 'error')
     }
@@ -175,18 +175,18 @@ export default function KosDetail() {
           <Box>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
               <Chip size="small" label={`Kos ${KOS_TYPES[kos.type]}`} variant="outlined" />
-              {kos.rating && <Stack direction="row" sx={{ alignItems: 'center' }}><StarIcon sx={{ fontSize: 18, color: '#f9a825' }} /><Typography variant="body2">{kos.rating} · {kos.review_count} ulasan</Typography></Stack>}
+              {kos.rating && <Stack direction="row" sx={{ alignItems: 'center' }}><StarIcon sx={{ fontSize: 18, color: '#f9a825' }} /><Typography variant="body2">{kos.rating} · {kos.reviewCount} ulasan</Typography></Stack>}
               {kos.status !== 'active' && <Chip size="small" color="warning" label={kos.status === 'suspended' ? 'Ditangguhkan admin' : 'Nonaktif'} />}
             </Stack>
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <Typography variant="h4">{kos.name}</Typography>
               {(!user || user.role === 'seeker') && (
-                <IconButton onClick={toggleFavorite} aria-label="favorit">{kos.is_favorite ? <FavoriteIcon color="error" /> : <FavoriteBorderIcon />}</IconButton>
+                <IconButton onClick={toggleFavorite} aria-label="favorit">{kos.isFavorite ? <FavoriteIcon color="error" /> : <FavoriteBorderIcon />}</IconButton>
               )}
             </Stack>
             <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: 'text.secondary', mt: 0.5 }}>
               <PlaceOutlinedIcon fontSize="small" />
-              <Typography>{[kos.address, kos.village, kos.district, kos.city, kos.province].filter(Boolean).join(', ')}{kos.postal_code ? ` ${kos.postal_code}` : ''}</Typography>
+              <Typography>{[kos.address, kos.village, kos.district, kos.city, kos.province].filter(Boolean).join(', ')}{kos.postalCode ? ` ${kos.postalCode}` : ''}</Typography>
             </Stack>
           </Box>
 
@@ -215,16 +215,16 @@ export default function KosDetail() {
           )}
 
           <Paper variant="outlined" sx={{ p: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>Ulasan ({kos.review_count})</Typography>
+            <Typography variant="h6" sx={{ mb: 2 }}>Ulasan ({kos.reviewCount})</Typography>
             {kos.reviews.length ? (
               <Stack spacing={2} divider={<Divider />}>
                 {kos.reviews.map((r) => (
                   <Box key={r.id}>
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <UserAvatar name={r.seeker_name} src={r.seeker_avatar} size={32} />
+                      <UserAvatar name={r.seekerName} src={r.seekerAvatar} size={32} />
                       <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{r.seeker_name}</Typography>
-                        <Typography variant="caption" color="text.secondary">{r.room_name} · {formatDate(r.created_at)}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{r.seekerName}</Typography>
+                        <Typography variant="caption" color="text.secondary">{r.roomName} · {formatDate(r.createdAt)}</Typography>
                       </Box>
                     </Stack>
                     <Rating value={r.rating} readOnly size="small" sx={{ mt: 1 }} />
@@ -247,12 +247,12 @@ export default function KosDetail() {
                       <Typography sx={{ fontWeight: 500 }}>{r.name}</Typography>
                       {r.size && <Typography variant="body2" color="text.secondary">Ukuran {r.size}</Typography>}
                     </Box>
-                    <Chip size="small" variant="outlined" color={r.available_units ? 'success' : 'error'} label={r.available_units ? `Sisa ${r.available_units}` : 'Penuh'} />
+                    <Chip size="small" variant="outlined" color={r.availableUnits ? 'success' : 'error'} label={r.availableUnits ? `Sisa ${r.availableUnits}` : 'Penuh'} />
                   </Stack>
                   {r.description && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{r.description}</Typography>}
                   <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
-                    <Typography sx={{ fontWeight: 700 }}>{rupiah(r.price_monthly)}<Typography component="span" variant="body2" color="text.secondary"> / bulan</Typography></Typography>
-                    {(!user || user.role === 'seeker') && <Button variant="contained" size="small" disabled={!r.available_units} onClick={() => book(r)}>Ajukan Sewa</Button>}
+                    <Typography sx={{ fontWeight: 700 }}>{rupiah(r.priceMonthly)}<Typography component="span" variant="body2" color="text.secondary"> / bulan</Typography></Typography>
+                    {(!user || user.role === 'seeker') && <Button variant="contained" size="small" disabled={!r.availableUnits} onClick={() => book(r)}>Ajukan Sewa</Button>}
                   </Stack>
                 </Box>
               ))}
@@ -260,10 +260,10 @@ export default function KosDetail() {
             </Stack>
           </Paper>
           <Paper variant="outlined" sx={{ p: 2.5, display: 'flex', gap: 1.5, alignItems: 'center' }}>
-            <UserAvatar name={kos.owner_name} src={kos.owner_avatar} size={48} />
+            <UserAvatar name={kos.ownerName} src={kos.ownerAvatar} size={48} />
             <Box>
-              <Typography sx={{ fontWeight: 500 }}>{kos.owner_name}</Typography>
-              <Typography variant="body2" color="text.secondary">Pemilik sejak {formatDate(kos.owner_since)}</Typography>
+              <Typography sx={{ fontWeight: 500 }}>{kos.ownerName}</Typography>
+              <Typography variant="body2" color="text.secondary">Pemilik sejak {formatDate(kos.ownerSince)}</Typography>
             </Box>
           </Paper>
         </Stack>

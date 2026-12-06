@@ -47,7 +47,7 @@ npm run build              # → dist/lambda.mjs (+ source map)
    - Each Lambda instance keeps its own pool. Set `DB_CONNECTION_LIMIT=1` or `2`.
    - Use **RDS Proxy** in front of Aurora when traffic grows. The app uses client-side parameter binding (no server-side prepared statements), so connections are not pinned.
    - `DB_SSL=1` enables TLS with the bundled Amazon RDS CA.
-   - Each connection runs `SET time_zone = '+07:00'`. The cluster time zone doesn't matter.
+   - Each connection runs `SET time_zone = '+00:00'` (the app is UTC only; Aurora's default is UTC too). The cluster time zone doesn't affect the app.
    - If the cluster can scale to 0 ACU, the first request after idle can take a few seconds. The connect timeout is 20 s.
 
 Schema changes have no migration tool: apply the same `ALTER` you put in `schema.sql` (see [setup.md](setup.md#database)).

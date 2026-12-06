@@ -35,7 +35,7 @@ export function KosRooms() {
       </Stack>
       {!kos.rooms.length && <Empty icon="meeting_room" text="Tambahkan minimal satu tipe kamar agar kosmu tampil di pencarian." />}
       {kos.rooms.map((r) => {
-        const used = r.total_units - r.available_units
+        const used = r.totalUnits - r.availableUnits
         return (
           <Paper key={r.id} variant="outlined" sx={{ p: 2.5 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
@@ -44,10 +44,10 @@ export function KosRooms() {
                   <Typography sx={{ fontWeight: 600 }}>{r.name}</Typography>
                   {r.size && <Chip size="small" variant="outlined" label={r.size} />}
                 </Stack>
-                <Typography sx={{ mt: 0.5 }}><b>{rupiah(r.price_monthly)}</b> <Typography component="span" variant="body2" color="text.secondary">/ bulan</Typography></Typography>
+                <Typography sx={{ mt: 0.5 }}><b>{rupiah(r.priceMonthly)}</b> <Typography component="span" variant="body2" color="text.secondary">/ bulan</Typography></Typography>
                 <Box sx={{ mt: 1.5, maxWidth: 320 }}>
-                  <LinearProgress variant="determinate" value={(used / r.total_units) * 100} sx={{ height: 6, borderRadius: 1 }} />
-                  <Typography variant="caption" color="text.secondary">{r.available_units} dari {r.total_units} kamar tersedia</Typography>
+                  <LinearProgress variant="determinate" value={(used / r.totalUnits) * 100} sx={{ height: 6, borderRadius: 1 }} />
+                  <Typography variant="caption" color="text.secondary">{r.availableUnits} dari {r.totalUnits} kamar tersedia</Typography>
                 </Box>
               </Box>
               <Stack direction="row" spacing={1}>
@@ -79,8 +79,8 @@ export function RoomForm() {
     name: room?.name || '',
     length,
     width,
-    price_monthly: room?.price_monthly ? String(room.price_monthly) : '',
-    total_units: room?.total_units || 1,
+    priceMonthly: room?.priceMonthly ? String(room.priceMonthly) : '',
+    totalUnits: room?.totalUnits || 1,
     description: room?.description || '',
   })
   const [errors, setErrors] = useState({})
@@ -92,25 +92,25 @@ export function RoomForm() {
 
   if (roomId && !room) return <Alert severity="error">Tipe kamar tidak ditemukan.</Alert>
 
-  const price = Number(form.price_monthly) || 0
-  const fee = Math.round((price * (config.platform_fee_percent || 0)) / 100)
+  const price = Number(form.priceMonthly) || 0
+  const fee = Math.round((price * (config.platformFeePercent || 0)) / 100)
 
   const save = async (e) => {
     e.preventDefault()
     const found = {}
     if (!form.name.trim()) found.name = 'Nama tipe kamar wajib diisi'
-    if (price < 10000) found.price_monthly = 'Harga minimal Rp10.000'
+    if (price < 10000) found.priceMonthly = 'Harga minimal Rp10.000'
     setErrors(found)
     if (Object.keys(found).length) return
     setSaving(true)
     try {
       await post('owner/rooms/save', {
         id: room?.id,
-        kos_id: kos.id,
+        kosId: kos.id,
         name: form.name,
         size: form.length && form.width ? `${form.length}x${form.width} m` : '',
-        price_monthly: price,
-        total_units: form.total_units,
+        priceMonthly: price,
+        totalUnits: Number(form.totalUnits),
         description: form.description,
       })
       await reload()
@@ -149,13 +149,13 @@ export function RoomForm() {
         </Box>
       </FormSection>
       <FormSection title="Harga & ketersediaan">
-        <MoneyField label="Harga sewa" required suffix="/ bulan" placeholder="1.500.000" value={form.price_monthly} onChange={(v) => update('price_monthly', v)} error={!!errors.price_monthly} helperText={errors.price_monthly} />
+        <MoneyField label="Harga sewa" required suffix="/ bulan" placeholder="1.500.000" value={form.priceMonthly} onChange={(v) => update('priceMonthly', v)} error={!!errors.priceMonthly} helperText={errors.priceMonthly} />
         {price > 0 && (
           <Alert severity="success" icon={false}>
-            Kamu menerima <b>{rupiah(price)}</b> per bulan, tanpa potongan. Penyewa membayar {rupiah(price + fee)} termasuk biaya layanan {percent(config.platform_fee_percent)}.
+            Kamu menerima <b>{rupiah(price)}</b> per bulan, tanpa potongan. Penyewa membayar {rupiah(price + fee)} termasuk biaya layanan {percent(config.platformFeePercent)}.
           </Alert>
         )}
-        <CountField label="Jumlah kamar tipe ini" value={form.total_units} onChange={(v) => update('total_units', v)} helperText="Total kamar dengan tipe ini, termasuk yang sedang terisi." />
+        <CountField label="Jumlah kamar tipe ini" value={form.totalUnits} onChange={(v) => update('totalUnits', v)} helperText="Total kamar dengan tipe ini, termasuk yang sedang terisi." />
       </FormSection>
       <FormSection title="Keterangan (opsional)">
         <TextField multiline minRows={3} placeholder="mis. Termasuk listrik dan air, kamar di lantai 2 dengan jendela menghadap taman." value={form.description} onChange={(e) => update('description', e.target.value)} />

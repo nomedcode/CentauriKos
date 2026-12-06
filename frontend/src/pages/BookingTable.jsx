@@ -41,13 +41,13 @@ export default function BookingTable({ title, admin }) {
               {loading ? <SkeletonRows columns={admin ? 8 : 7} /> : data.map((b) => (
                 <TableRow key={b.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/bookings/${b.id}`)}>
                   <TableCell>{b.code}</TableCell>
-                  <TableCell>{b.kos_name}<br /><small>{b.room_name}</small></TableCell>
-                  <TableCell>{b.seeker_name}</TableCell>
-                  <TableCell>{formatDate(b.start_date)}<br /><small>{b.months} bulan</small></TableCell>
+                  <TableCell>{b.kosName}<br /><small>{b.roomName}</small></TableCell>
+                  <TableCell>{b.seekerName}</TableCell>
+                  <TableCell>{formatDate(b.startDate)}<br /><small>{b.months} bulan</small></TableCell>
                   <TableCell align="right">{rupiah(admin ? b.total : b.subtotal)}</TableCell>
-                  {admin && <TableCell align="right">{rupiah(b.platform_fee)}</TableCell>}
+                  {admin && <TableCell align="right">{rupiah(b.platformFee)}</TableCell>}
                   <TableCell><BookingStatus status={b.status} /></TableCell>
-                  <TableCell>{formatDateTime(b.created_at)}</TableCell>
+                  <TableCell>{formatDateTime(b.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

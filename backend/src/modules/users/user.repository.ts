@@ -28,8 +28,8 @@ export interface AdminUserListItem {
   email: string
   phone: string | null
   avatar: string | null
-  is_active: number
-  created_at: string
+  isActive: number
+  createdAt: Date
 }
 
 export const userRepository = {

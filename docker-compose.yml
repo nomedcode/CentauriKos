@@ -6,7 +6,7 @@ services:
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASS}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}
-      TZ: Asia/Jakarta
+    command: --default-time-zone=+00:00
     volumes:
       - db_data:/var/lib/mysql
       - ./backend/database:/docker-entrypoint-initdb.d:ro

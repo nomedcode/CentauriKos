@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { todayInJakarta } from '#/helpers/date.ts'
+import { todayUtc } from '#/helpers/date.ts'
 import { factory } from '#/helpers/factory.ts'
 import { queryInt, queryString } from '#/helpers/request.ts'
 import { optionalString, requiredInt, requiredString, validateJson } from '#/helpers/validation.ts'
@@ -9,9 +9,9 @@ import type { BookingStatus } from './booking.constants.ts'
 import { bookingService } from './booking.service.ts'
 
 const createBookingSchema = z.object({
-  room_type_id: requiredInt('Tipe kamar', { min: 1 }),
+  roomTypeId: requiredInt('Tipe kamar', { min: 1 }),
   months: requiredInt('Durasi', { min: 1, max: 12 }),
-  start_date: requiredString('Tanggal mulai', 10),
+  startDate: requiredString('Tanggal mulai', 10),
   note: optionalString('note', 1000),
 })
 
@@ -26,13 +26,13 @@ const rejectBookingSchema = z.object({
 
 export const quote = factory.createHandlers(async (c) => {
   const months = Math.min(12, Math.max(1, queryInt(c, 'months', 1)))
-  const startDate = queryString(c, 'start_date') || todayInJakarta()
-  return c.json(await bookingService.getQuote(queryInt(c, 'room_type_id'), months, startDate))
+  const startDate = queryString(c, 'startDate') || todayUtc()
+  return c.json(await bookingService.getQuote(queryInt(c, 'roomTypeId'), months, startDate))
 })
 
 export const list = factory.createHandlers(async (c) => {
   const status = queryString(c, 'status') as BookingStatus
-  const kosId = queryInt(c, 'kos_id')
+  const kosId = queryInt(c, 'kosId')
   const bookings = await bookingService.list(currentUser(c), {
     status: BOOKING_STATUSES.includes(status) ? status : null,
     kosId: kosId > 0 ? kosId : null,
@@ -48,9 +48,9 @@ export const detail = factory.createHandlers(async (c) => {
 export const create = factory.createHandlers(validateJson(createBookingSchema), async (c) => {
   const input = c.req.valid('json')
   const booking = await bookingService.create(currentUser(c), {
-    roomTypeId: input.room_type_id,
+    roomTypeId: input.roomTypeId,
     months: input.months,
-    startDate: input.start_date,
+    startDate: input.startDate,
     note: input.note,
   })
   return c.json(booking)

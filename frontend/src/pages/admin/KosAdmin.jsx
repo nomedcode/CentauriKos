@@ -50,9 +50,9 @@ export default function KosAdmin() {
                   <TableCell><Link component={RouterLink} to={`/properties/${k.id}`}>{k.name}</Link></TableCell>
                   <TableCell>{KOS_TYPES[k.type]}</TableCell>
                   <TableCell>{k.city}</TableCell>
-                  <TableCell>{k.owner_name}<br /><small>{k.owner_email}</small></TableCell>
-                  <TableCell align="right">{k.paid_bookings}</TableCell>
-                  <TableCell>{formatDate(k.created_at)}</TableCell>
+                  <TableCell>{k.ownerName}<br /><small>{k.ownerEmail}</small></TableCell>
+                  <TableCell align="right">{k.paidBookings}</TableCell>
+                  <TableCell>{formatDate(k.createdAt)}</TableCell>
                   <TableCell><Chip size="small" variant="outlined" label={STATUS[k.status][0]} color={STATUS[k.status][1]} /></TableCell>
                   <TableCell align="right">
                     {k.status === 'suspended'

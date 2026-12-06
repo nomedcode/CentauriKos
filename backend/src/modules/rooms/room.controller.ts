@@ -6,12 +6,12 @@ import { roomService } from './room.service.ts'
 
 const saveRoomSchema = z.object({
   id: optionalInt('id', { min: 1 }),
-  kos_id: requiredInt('kos_id', { min: 1 }),
+  kosId: requiredInt('kosId', { min: 1 }),
   name: requiredString('Nama tipe kamar', 100),
   size: optionalString('size', 40),
   description: optionalString('description', 2000),
-  price_monthly: requiredInt('Harga per bulan', { min: 10_000, max: 100_000_000 }),
-  total_units: requiredInt('Jumlah kamar', { min: 1, max: 1000 }),
+  priceMonthly: requiredInt('Harga per bulan', { min: 10_000, max: 100_000_000 }),
+  totalUnits: requiredInt('Jumlah kamar', { min: 1, max: 1000 }),
 })
 
 const deleteRoomSchema = z.object({
@@ -20,12 +20,12 @@ const deleteRoomSchema = z.object({
 
 export const save = factory.createHandlers(validateJson(saveRoomSchema), async (c) => {
   const input = c.req.valid('json')
-  const id = await roomService.save(currentUser(c).id, input.kos_id, input.id, {
+  const id = await roomService.save(currentUser(c).id, input.kosId, input.id, {
     name: input.name,
     size: input.size,
     description: input.description,
-    priceMonthly: input.price_monthly,
-    totalUnits: input.total_units,
+    priceMonthly: input.priceMonthly,
+    totalUnits: input.totalUnits,
   })
   return c.json({ id })
 })

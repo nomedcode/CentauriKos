@@ -24,8 +24,8 @@ export const updateProfile = factory.createHandlers(validateJson(profileSchema),
   const user = await authService.updateProfile(currentUser(c), {
     name: input.name,
     phone: input.phone,
-    currentPassword: input.current_password,
-    newPassword: input.new_password,
+    currentPassword: input.currentPassword,
+    newPassword: input.newPassword,
   })
   return c.json(user)
 })
@@ -37,9 +37,9 @@ export const updateAvatar = factory.createHandlers(validateJson(avatarSchema), a
 export const updateBankAccount = factory.createHandlers(validateJson(bankAccountSchema), async (c) => {
   const input = c.req.valid('json')
   const user = await authService.updateBankAccount(currentUser(c), {
-    bankName: input.bank_name,
-    bankAccountNo: input.bank_account_no,
-    bankAccountName: input.bank_account_name,
+    bankName: input.bankName,
+    bankAccountNo: input.bankAccountNo,
+    bankAccountName: input.bankAccountName,
   })
   return c.json(user)
 })

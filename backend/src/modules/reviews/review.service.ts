@@ -21,7 +21,7 @@ async function create(seeker: User, input: CreateReviewInput) {
 
   await reviewRepository.create({
     bookingId: input.bookingId,
-    kosId: booking.kos_id,
+    kosId: booking.kosId,
     seekerId: seeker.id,
     rating: input.rating,
     comment: input.comment,

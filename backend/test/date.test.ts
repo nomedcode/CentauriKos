@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addMonths, compactDateInJakarta, isValidDate, sqlDateTimeToIso, todayInJakarta, toJakartaIso, toSqlDateTime } from '#/helpers/date.ts'
+import { addDays, addMonths, compactDate, isValidDate, todayUtc, toIsoWithOffset } from '#/helpers/date.ts'
 
-describe('date helpers (Asia/Jakarta)', () => {
-  it('uses Jakarta time regardless of the server zone', () => {
-    const lateEveningUtc = new Date('2026-01-31T18:30:00Z') // 01:30 on Feb 1st in Jakarta
-    expect(todayInJakarta(lateEveningUtc)).toBe('2026-02-01')
-    expect(toSqlDateTime(lateEveningUtc)).toBe('2026-02-01 01:30:00')
-    expect(toJakartaIso(lateEveningUtc)).toBe('2026-02-01T01:30:00+07:00')
-    expect(compactDateInJakarta(lateEveningUtc)).toBe('260201')
-  })
-
-  it('converts MySQL datetimes to ISO with offset', () => {
-    expect(sqlDateTimeToIso('2026-03-04 05:06:07')).toBe('2026-03-04T05:06:07+07:00')
+describe('date helpers (UTC)', () => {
+  it('uses UTC regardless of the process time zone', () => {
+    const moment = new Date('2026-01-31T18:30:45.123Z')
+    expect(todayUtc(moment)).toBe('2026-01-31')
+    expect(compactDate(moment)).toBe('260131')
+    expect(toIsoWithOffset(moment)).toBe('2026-01-31T18:30:45+00:00')
   })
 
   it('adds months with day clamping', () => {

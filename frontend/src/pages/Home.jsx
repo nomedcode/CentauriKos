@@ -15,7 +15,7 @@ const CATEGORIES = [
   { icon: 'man', label: 'Kos Putra', params: { type: 'putra' } },
   { icon: 'woman', label: 'Kos Putri', params: { type: 'putri' } },
   { icon: 'groups', label: 'Campur', params: { type: 'campur' } },
-  { icon: 'savings', label: 'Di bawah 1 jt', params: { max_price: 1000000, sort: 'termurah' } },
+  { icon: 'savings', label: 'Di bawah 1 jt', params: { maxPrice: 1000000, sort: 'termurah' } },
   { icon: 'event_available', label: 'Masih tersedia', params: { available: 1 } },
   { icon: 'ac_unit', label: 'Ber-AC', facility: 'AC' },
   { icon: 'bathtub', label: 'KM Dalam', facility: 'Kamar Mandi Dalam' },
@@ -38,7 +38,7 @@ function Segment({ label, children, last }) {
 
 function SearchBar({ cities }) {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ q: '', city: '', type: '', max_price: '' })
+  const [form, setForm] = useState({ q: '', city: '', type: '', maxPrice: '' })
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const selectProps = { variant: 'standard', slotProps: { input: { disableUnderline: true }, select: { displayEmpty: true } } }
 
@@ -60,7 +60,7 @@ function SearchBar({ cities }) {
         </TextField>
       </Segment>
       <Segment label="Budget per bulan" last>
-        <TextField select value={form.max_price} onChange={set('max_price')} {...selectProps}>
+        <TextField select value={form.maxPrice} onChange={set('maxPrice')} {...selectProps}>
           {BUDGETS.map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}
         </TextField>
       </Segment>
@@ -165,7 +165,7 @@ function Cities({ cities }) {
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ fontWeight: 600 }} noWrap>{c.city}</Typography>
-              <Typography variant="body2" color="text.secondary">{c.count} kos · mulai {shortRupiah(c.min_price)}</Typography>
+              <Typography variant="body2" color="text.secondary">{c.count} kos · mulai {shortRupiah(c.minPrice)}</Typography>
             </Box>
           </ButtonBase>
         ))}

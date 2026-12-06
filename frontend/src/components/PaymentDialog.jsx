@@ -35,10 +35,10 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
     setError('')
     setPaid(false)
     paidRef.current = false
-    post('payments/create', { booking_id: booking.id })
+    post('payments/create', { bookingId: booking.id })
       .then(async (p) => {
         setPayment(p)
-        if (p.qr_content) setImage(await QRCode.toDataURL(p.qr_content, { width: 640, margin: 2 }))
+        if (p.qrContent) setImage(await QRCode.toDataURL(p.qrContent, { width: 640, margin: 2 }))
       })
       .catch((e) => setError(e.message))
   }, [open, booking.id])
@@ -46,13 +46,13 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
   const check = async () => {
     if (paidRef.current) return
     try {
-      const res = await post('payments/reconcile', { booking_id: booking.id })
-      if (res.payment) setPayment((p) => ({ ...p, ...res.payment, qr_content: p?.qr_content }))
-      if (res.booking_status === 'paid') {
+      const res = await post('payments/reconcile', { bookingId: booking.id })
+      if (res.payment) setPayment((p) => ({ ...p, ...res.payment, qrContent: p?.qrContent }))
+      if (res.bookingStatus === 'paid') {
         paidRef.current = true
         setPaid(true)
         onPaid?.()
-      } else if (res.booking_status !== 'awaiting_payment') {
+      } else if (res.bookingStatus !== 'awaiting_payment') {
         setError('Booking sudah tidak dapat dibayar')
       }
     } catch (e) {
@@ -74,7 +74,7 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
 
   const demoPay = async () => {
     try {
-      await post('payments/demo-pay', { booking_id: booking.id })
+      await post('payments/demo-pay', { bookingId: booking.id })
       await check()
     } catch (e) {
       setError(e.message)
@@ -91,7 +91,7 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
             <CheckCircleIcon color="success" sx={{ fontSize: 64 }} />
             <Typography variant="h6">Pembayaran berhasil</Typography>
             <Typography color="text.secondary">{rupiah(booking.total)}</Typography>
-            {payment?.payer_name && <Typography variant="body2" color="text.secondary">Dibayar oleh {payment.payer_name}{payment.issuer_name ? ` via ${payment.issuer_name}` : ''}</Typography>}
+            {payment?.payerName && <Typography variant="body2" color="text.secondary">Dibayar oleh {payment.payerName}{payment.issuerName ? ` via ${payment.issuerName}` : ''}</Typography>}
           </Stack>
         ) : !payment ? (
           !error && (
@@ -107,7 +107,7 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
           <Stack spacing={1.5} sx={{ alignItems: 'center', textAlign: 'center' }}>
             <Typography variant="h5" sx={{ fontWeight: 700 }}>{rupiah(payment.amount)}</Typography>
             {image ? <Box component="img" src={image} alt="QRIS" sx={{ width: '100%', maxWidth: 280, border: 1, borderColor: 'divider', borderRadius: 1 }} /> : null}
-            <Countdown target={payment.expires_at} />
+            <Countdown target={payment.expiresAt} />
             <Typography variant="body2" color="text.secondary">Pindai dengan aplikasi m-banking atau e-wallet apa pun yang mendukung QRIS. Status pembayaran akan diperbarui otomatis.</Typography>
             <Divider flexItem />
             <Stack direction="row" spacing={1}>

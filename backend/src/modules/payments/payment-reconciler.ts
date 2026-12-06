@@ -1,6 +1,5 @@
 import { isDokuConfigured } from '#/config/features.ts'
 import { transaction } from '#/db/query.ts'
-import { parseSqlDateTime } from '#/helpers/date.ts'
 import { bookingRepository } from '#/modules/bookings/booking.repository.ts'
 import { queryQr } from './doku.client.ts'
 import { paymentRepository } from './payment.repository.ts'
@@ -22,7 +21,7 @@ export async function applyPayment(paymentId: number, payerName: string | null, 
     }
     await paymentRepository.markPaid(paymentId, payerName, issuerName)
 
-    const booking = await bookingRepository.lockById(payment.booking_id)
+    const booking = await bookingRepository.lockById(payment.bookingId)
     if (booking && ['awaiting_payment', 'expired', 'cancelled'].includes(booking.status)) {
       await bookingRepository.markPaid(booking.id)
     }
@@ -38,8 +37,8 @@ export async function reconcilePayment(payment: Payment): Promise<Payment> {
     return payment
   }
 
-  if (isDokuConfigured() && payment.reference_no) {
-    const result = await queryQr(payment.reference_no, payment.partner_reference_no)
+  if (isDokuConfigured() && payment.referenceNo) {
+    const result = await queryQr(payment.referenceNo, payment.partnerReferenceNo)
     if (result.status === 'paid') {
       if (result.amount !== payment.amount) {
         throw new Error('Nominal pembayaran tidak sesuai')
@@ -51,7 +50,7 @@ export async function reconcilePayment(payment: Payment): Promise<Payment> {
   }
 
   const fresh = (await paymentRepository.findById(payment.id))!
-  const isLongExpired = parseSqlDateTime(fresh.expires_at).getTime() < Date.now() - EXPIRY_GRACE_MS
+  const isLongExpired = fresh.expiresAt.getTime() < Date.now() - EXPIRY_GRACE_MS
   if (fresh.status === 'pending' && isLongExpired) {
     await paymentRepository.markExpired(fresh.id)
     return { ...fresh, status: 'expired' }

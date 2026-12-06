@@ -84,7 +84,7 @@ function LoginForm({ onDone, onSwitch }) {
         <TextField label="Email" type="email" autoFocus required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <PasswordField label="Kata sandi" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? 'Memproses...' : 'Masuk'}</Button>
-        {config.demo_mode && (
+        {config.demoMode && (
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
             <Typography variant="caption" color="text.secondary">Akun demo:</Typography>
             <Chip size="small" variant="outlined" label="Pencari" onClick={() => setForm({ email: 'pencari@kost.local', password: 'password123' })} />
@@ -192,7 +192,7 @@ function ChipGroup({ label, options, value, onChange }) {
 
 function SeekerWelcome({ user, onFinish }) {
   const [cities, setCities] = useState([])
-  const [pref, setPref] = useState({ city: '', type: '', max_price: '' })
+  const [pref, setPref] = useState({ city: '', type: '', maxPrice: '' })
   useEffect(() => { api('properties/cities').then(setCities).catch(() => {}) }, [])
   const query = new URLSearchParams(Object.entries(pref).filter(([, v]) => v)).toString()
 
@@ -202,7 +202,7 @@ function SeekerWelcome({ user, onFinish }) {
       <Stack spacing={2.5}>
         {cities.length > 0 && <ChipGroup label="Di kota mana?" options={cities.map((c) => [c.city, c.city])} value={pref.city} onChange={(city) => setPref({ ...pref, city })} />}
         <ChipGroup label="Tipe kos" options={Object.entries(KOS_TYPES)} value={pref.type} onChange={(type) => setPref({ ...pref, type })} />
-        <ChipGroup label="Budget per bulan" options={BUDGETS} value={pref.max_price} onChange={(max_price) => setPref({ ...pref, max_price })} />
+        <ChipGroup label="Budget per bulan" options={BUDGETS} value={pref.maxPrice} onChange={(maxPrice) => setPref({ ...pref, maxPrice })} />
       </Stack>
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', mt: 4 }}>
         <Button color="inherit" onClick={() => onFinish(null)}>Lewati</Button>

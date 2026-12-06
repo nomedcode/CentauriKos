@@ -18,7 +18,7 @@ function ReviewForm({ booking, onDone }) {
   const [comment, setComment] = useState('')
   const submit = async () => {
     try {
-      await post('reviews/create', { booking_id: booking.id, rating, comment })
+      await post('reviews/create', { bookingId: booking.id, rating, comment })
       toast('Terima kasih atas ulasannya')
       onDone()
     } catch (e) {
@@ -88,8 +88,8 @@ export default function BookingDetail() {
       <Stack spacing={3}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
           <Box>
-            <Typography variant="caption" color="text.secondary">{b.code} · diajukan {formatDateTime(b.created_at)}</Typography>
-            <Typography variant="h5"><Link component={RouterLink} to={`/properties/${b.kos_id}`} color="inherit" underline="hover">{b.kos_name}</Link></Typography>
+            <Typography variant="caption" color="text.secondary">{b.code} · diajukan {formatDateTime(b.createdAt)}</Typography>
+            <Typography variant="h5"><Link component={RouterLink} to={`/properties/${b.kosId}`} color="inherit" underline="hover">{b.kosName}</Link></Typography>
           </Box>
           <BookingStatus status={b.status} />
         </Stack>
@@ -97,7 +97,7 @@ export default function BookingDetail() {
         <Paper variant="outlined" sx={{ p: 3 }}>
           {failed ? (
             <Alert severity={b.status === 'rejected' ? 'error' : 'info'}>
-              {b.status === 'rejected' && <>Pengajuan ditolak pemilik. Alasan: {b.reject_reason}</>}
+              {b.status === 'rejected' && <>Pengajuan ditolak pemilik. Alasan: {b.rejectReason}</>}
               {b.status === 'cancelled' && 'Booking dibatalkan.'}
               {b.status === 'expired' && 'Batas waktu pembayaran telah habis.'}
             </Alert>
@@ -108,7 +108,7 @@ export default function BookingDetail() {
           )}
           {b.status === 'awaiting_payment' && (
             <Alert severity="info" sx={{ mt: 2 }}>
-              {isSeeker ? 'Pengajuan disetujui. ' : 'Menunggu pembayaran pencari. '}Bayar sebelum <b>{formatDateTime(b.payment_due_at)}</b>.
+              {isSeeker ? 'Pengajuan disetujui. ' : 'Menunggu pembayaran pencari. '}Bayar sebelum <b>{formatDateTime(b.paymentDueAt)}</b>.
             </Alert>
           )}
           {b.status === 'pending' && isSeeker && <Alert severity="warning" sx={{ mt: 2 }}>Menunggu persetujuan pemilik kos.</Alert>}
@@ -118,19 +118,19 @@ export default function BookingDetail() {
           <Paper variant="outlined" sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ mb: 2 }}>Detail Sewa</Typography>
             <Stack spacing={1}>
-              <Row label="Tipe kamar" value={b.room_name} />
-              <Row label="Mulai" value={formatDate(b.start_date)} />
-              <Row label="Selesai" value={formatDate(b.end_date)} />
+              <Row label="Tipe kamar" value={b.roomName} />
+              <Row label="Mulai" value={formatDate(b.startDate)} />
+              <Row label="Selesai" value={formatDate(b.endDate)} />
               <Row label="Durasi" value={`${b.months} bulan`} />
               {isSeeker ? (
                 <>
-                  <Row label="Pemilik" value={b.owner_name} />
-                  {b.status === 'paid' && b.owner_phone && <Row label="Kontak pemilik" value={b.owner_phone} />}
+                  <Row label="Pemilik" value={b.ownerName} />
+                  {b.status === 'paid' && b.ownerPhone && <Row label="Kontak pemilik" value={b.ownerPhone} />}
                 </>
               ) : (
                 <>
-                  <Row label="Penyewa" value={b.seeker_name} />
-                  <Row label="Kontak" value={b.seeker_phone || b.seeker_email} />
+                  <Row label="Penyewa" value={b.seekerName} />
+                  <Row label="Kontak" value={b.seekerPhone || b.seekerEmail} />
                 </>
               )}
             </Stack>
@@ -140,7 +140,7 @@ export default function BookingDetail() {
           <Paper variant="outlined" sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ mb: 2 }}>Rincian Biaya</Typography>
             <Stack spacing={1}>
-              <Row label={`${rupiah(b.price_monthly)} × ${b.months} bulan`} value={rupiah(b.subtotal)} />
+              <Row label={`${rupiah(b.priceMonthly)} × ${b.months} bulan`} value={rupiah(b.subtotal)} />
               {isOwner ? (
                 <>
                   <Divider />
@@ -148,14 +148,14 @@ export default function BookingDetail() {
                 </>
               ) : (
                 <>
-                  <Row label={`Biaya layanan (${percent(b.fee_percent)})`} value={rupiah(b.platform_fee)} />
+                  <Row label={`Biaya layanan (${percent(b.feePercent)})`} value={rupiah(b.platformFee)} />
                   <Divider />
                   <Row label={<b>Total</b>} value={<b>{rupiah(b.total)}</b>} />
                 </>
               )}
               {b.status === 'paid' && b.payment && (
                 <Typography variant="caption" color="text.secondary">
-                  Dibayar {formatDateTime(b.paid_at)}{b.payment.issuer_name ? ` via ${b.payment.issuer_name}` : ''}
+                  Dibayar {formatDateTime(b.paidAt)}{b.payment.issuerName ? ` via ${b.payment.issuerName}` : ''}
                 </Typography>
               )}
             </Stack>
@@ -166,7 +166,7 @@ export default function BookingDetail() {
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
             <Button color="error" onClick={() => window.confirm('Batalkan booking ini?') && action('bookings/cancel', {}, 'Booking dibatalkan')}>Batalkan</Button>
             {b.status === 'awaiting_payment' && (
-              <Button variant="contained" onClick={() => setPaying(true)} disabled={!config.payments_enabled}>Bayar {rupiah(b.total)}</Button>
+              <Button variant="contained" onClick={() => setPaying(true)} disabled={!config.paymentsEnabled}>Bayar {rupiah(b.total)}</Button>
             )}
           </Stack>
         )}

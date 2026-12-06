@@ -7,7 +7,7 @@ export interface Facility {
 }
 
 export interface KosFacility {
-  kos_id: number
+  kosId: number
   name: string
   icon: string
 }

@@ -20,7 +20,7 @@ export function Photo({ src, height = 180, alt = '' }) {
 function FavoriteButton({ kos }) {
   const { user, openAuth } = useAuth()
   const toast = useToast()
-  const [on, setOn] = useState(!!kos.is_favorite)
+  const [on, setOn] = useState(!!kos.isFavorite)
   if (user && user.role !== 'seeker') return null
 
   const toggle = async (e) => {
@@ -28,7 +28,7 @@ function FavoriteButton({ kos }) {
     e.stopPropagation()
     if (!user) return openAuth('login')
     try {
-      setOn((await post('favorites/toggle', { kos_id: kos.id })).is_favorite)
+      setOn((await post('favorites/toggle', { kosId: kos.id })).isFavorite)
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -53,7 +53,7 @@ export default function KosCard({ kos }) {
         )}
         <Stack direction="row" spacing={0.5} sx={{ position: 'absolute', top: 8, left: 8 }}>
           <Chip size="small" label={KOS_TYPES[kos.type]} sx={{ bgcolor: 'rgba(255,255,255,0.92)', fontWeight: 600 }} />
-          {kos.available_units === 0 && <Chip size="small" label="Penuh" sx={{ bgcolor: 'rgba(255,255,255,0.92)', color: 'error.main', fontWeight: 600 }} />}
+          {kos.availableUnits === 0 && <Chip size="small" label="Penuh" sx={{ bgcolor: 'rgba(255,255,255,0.92)', color: 'error.main', fontWeight: 600 }} />}
         </Stack>
         <FavoriteButton kos={kos} />
       </Box>
@@ -64,7 +64,7 @@ export default function KosCard({ kos }) {
             <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center', flexShrink: 0 }}>
               <StarIcon sx={{ fontSize: 15 }} />
               <Typography variant="body2">{kos.rating.toLocaleString('id-ID')}</Typography>
-              <Typography variant="body2" color="text.secondary">({kos.review_count})</Typography>
+              <Typography variant="body2" color="text.secondary">({kos.reviewCount})</Typography>
             </Stack>
           ) : <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>Baru</Typography>}
         </Stack>
@@ -74,7 +74,7 @@ export default function KosCard({ kos }) {
         )}
         <Typography sx={{ mt: 'auto', pt: 1 }}>
           <Typography component="span" variant="body2" color="text.secondary">mulai </Typography>
-          <Typography component="span" sx={{ fontWeight: 700 }}>{rupiah(kos.min_price)}</Typography>
+          <Typography component="span" sx={{ fontWeight: 700 }}>{rupiah(kos.minPrice)}</Typography>
           <Typography component="span" variant="body2" color="text.secondary"> / bulan</Typography>
         </Typography>
       </CardContent>

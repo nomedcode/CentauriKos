@@ -52,12 +52,12 @@ export default function KosList() {
                 <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
                   <Chip size="small" variant="outlined" label={KOS_TYPES[k.type]} />
                   <Chip size="small" variant="outlined" label={STATUS[k.status][0]} color={STATUS[k.status][1]} />
-                  {k.pending_bookings > 0 && <Chip size="small" color="warning" label={`${k.pending_bookings} pengajuan`} />}
+                  {k.pendingBookings > 0 && <Chip size="small" color="warning" label={`${k.pendingBookings} pengajuan`} />}
                 </Stack>
                 <Typography sx={{ fontWeight: 500 }}>{k.name}</Typography>
                 <Typography variant="body2" color="text.secondary">{k.city}</Typography>
-                <Typography variant="body2" sx={{ mt: 1 }}>Terisi {k.occupied_units} / {k.total_units} kamar</Typography>
-                <Typography variant="body2" color="text.secondary">{k.min_price ? `Mulai ${rupiah(k.min_price)}/bulan` : 'Belum ada tipe kamar'}</Typography>
+                <Typography variant="body2" sx={{ mt: 1 }}>Terisi {k.occupiedUnits} / {k.totalUnits} kamar</Typography>
+                <Typography variant="body2" color="text.secondary">{k.minPrice ? `Mulai ${rupiah(k.minPrice)}/bulan` : 'Belum ada tipe kamar'}</Typography>
               </CardContent>
               <CardActions>
                 <Button component={RouterLink} to={`/owner/properties/${k.id}`}>Kelola</Button>

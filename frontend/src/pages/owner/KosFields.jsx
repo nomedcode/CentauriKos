@@ -5,14 +5,14 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import { useEffect, useState } from 'react'
 import { api, useApi } from '../../api'
 
-export const EMPTY_KOS = { name: '', type: '', region_code: '', postal_code: '', address: '', description: '', rules: '', facilities: [], status: 'active' }
+export const EMPTY_KOS = { name: '', type: '', regionCode: '', postalCode: '', address: '', description: '', rules: '', facilities: [], status: 'active' }
 
 export const kosToForm = (k) => ({
   ...EMPTY_KOS,
   name: k.name,
   type: k.type,
-  region_code: k.region_code || '',
-  postal_code: k.postal_code || '',
+  regionCode: k.regionCode || '',
+  postalCode: k.postalCode || '',
   address: k.address,
   description: k.description || '',
   rules: k.rules || '',
@@ -95,17 +95,17 @@ const splitCode = (code) => {
 const LEVELS = [['Provinsi', 'Pilih provinsi'], ['Kota / kabupaten', 'Pilih kota atau kabupaten'], ['Kecamatan', 'Pilih kecamatan'], ['Kelurahan / desa', 'Pilih kelurahan atau desa']]
 
 export function LocationFields({ form, update, errors = {} }) {
-  const [path, setPath] = useState(() => splitCode(form.region_code))
+  const [path, setPath] = useState(() => splitCode(form.regionCode))
   const lists = [useRegions('', true), useRegions(path[0]), useRegions(path[1]), useRegions(path[2])]
 
   useEffect(() => {
-    if (form.region_code && form.region_code !== path[3]) setPath(splitCode(form.region_code))
-  }, [form.region_code])
+    if (form.regionCode && form.regionCode !== path[3]) setPath(splitCode(form.regionCode))
+  }, [form.regionCode])
 
   const select = (level, option) => {
     const next = [...path.slice(0, level), option?.code || '', '', '', ''].slice(0, 4)
     setPath(next)
-    update('region_code', next[3])
+    update('regionCode', next[3])
   }
 
   return (
@@ -131,8 +131,8 @@ export function LocationFields({ form, update, errors = {} }) {
                   label={label}
                   required
                   placeholder={waiting ? `Pilih ${LEVELS[i - 1][0].toLowerCase()} dulu` : placeholder}
-                  error={!!errors.region_code && !path[i]}
-                  helperText={i === 3 && errors.region_code && !path[3] ? errors.region_code : undefined}
+                  error={!!errors.regionCode && !path[i]}
+                  helperText={i === 3 && errors.regionCode && !path[3] ? errors.regionCode : undefined}
                 />
               )}
             />
@@ -142,10 +142,10 @@ export function LocationFields({ form, update, errors = {} }) {
       <TextField
         label="Kode pos"
         placeholder="mis. 12810"
-        value={form.postal_code}
-        onChange={(e) => update('postal_code', e.target.value.replace(/\D/g, '').slice(0, 5))}
-        error={!!errors.postal_code}
-        helperText={errors.postal_code || 'Opsional, 5 digit.'}
+        value={form.postalCode}
+        onChange={(e) => update('postalCode', e.target.value.replace(/\D/g, '').slice(0, 5))}
+        error={!!errors.postalCode}
+        helperText={errors.postalCode || 'Opsional, 5 digit.'}
         sx={{ maxWidth: { sm: 'calc(50% - 6px)' } }}
         slotProps={{ htmlInput: { inputMode: 'numeric' } }}
       />

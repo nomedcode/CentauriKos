@@ -6,7 +6,7 @@ export type KosStatus = 'active' | 'inactive' | 'suspended'
 /** A row of the `kos` table. */
 export interface Kos {
   id: number
-  owner_id: number
+  ownerId: number
   name: string
   type: KosType
   description: string | null
@@ -16,11 +16,11 @@ export interface Kos {
   city: string
   district: string | null
   village: string | null
-  postal_code: string | null
-  region_code: string | null
+  postalCode: string | null
+  regionCode: string | null
   status: KosStatus
-  created_at: string
-  updated_at: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 /** Fields an owner can set on a kos. Region names are resolved by the server. */

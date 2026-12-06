@@ -69,8 +69,8 @@ function ChecklistItem({ done, title, text, to, action }) {
 
 export function KosOverview() {
   const { kos } = useKos()
-  const units = kos.rooms.reduce((s, r) => s + r.total_units, 0)
-  const available = kos.rooms.reduce((s, r) => s + r.available_units, 0)
+  const units = kos.rooms.reduce((s, r) => s + r.totalUnits, 0)
+  const available = kos.rooms.reduce((s, r) => s + r.availableUnits, 0)
   const steps = [
     { done: !!kos.description && kos.facilities.length > 0, title: 'Lengkapi informasi', text: 'Deskripsi dan fasilitas membuat kosmu lebih meyakinkan.', to: 'info', action: 'Lengkapi' },
     { done: kos.photos.length >= 3, title: 'Unggah minimal 3 foto', text: `${kos.photos.length} foto terunggah. Foto pertama menjadi sampul.`, to: 'photos', action: 'Unggah foto' },
@@ -86,7 +86,7 @@ export function KosOverview() {
         <StatCard icon="meeting_room" label="Tipe kamar" value={kos.rooms.length} />
         <StatCard icon="bed" label="Kamar tersedia" value={`${available} / ${units}`} />
         <StatCard icon="photo_library" label="Foto" value={kos.photos.length} />
-        <StatCard icon="star" label="Rating" value={kos.rating ? `${kos.rating.toLocaleString('id-ID')} (${kos.review_count})` : '-'} />
+        <StatCard icon="star" label="Rating" value={kos.rating ? `${kos.rating.toLocaleString('id-ID')} (${kos.reviewCount})` : '-'} />
       </Box>
       <Paper variant="outlined" sx={{ px: 3, py: 1 }}>
         <Typography sx={{ fontWeight: 600, pt: 2 }}>{progress === steps.length ? 'Kosmu sudah siap disewa' : `Siapkan kosmu (${progress}/${steps.length})`}</Typography>
@@ -114,8 +114,8 @@ export function KosInfo() {
   const save = async (e) => {
     e.preventDefault()
     const found = {}
-    if (!form.region_code) found.region_code = 'Lengkapi provinsi sampai kelurahan/desa'
-    if (form.postal_code && form.postal_code.length !== 5) found.postal_code = 'Kode pos harus 5 digit'
+    if (!form.regionCode) found.regionCode = 'Lengkapi provinsi sampai kelurahan/desa'
+    if (form.postalCode && form.postalCode.length !== 5) found.postalCode = 'Kode pos harus 5 digit'
     if (!form.address.trim()) found.address = 'Alamat jalan wajib diisi'
     setErrors(found)
     if (Object.keys(found).length) return toast('Lengkapi alamat kos dulu', 'error')
@@ -177,8 +177,8 @@ export function KosPhotos() {
     if (!list.length) return
     for (let i = 0; i < list.length; i++) {
       setProgress(`Mengunggah ${i + 1} dari ${list.length}...`)
-      await uploadImage(list[i], 'kos_photo', { kos_id: kos.id })
-        .then((key) => post('owner/photos/upload', { kos_id: kos.id, key }))
+      await uploadImage(list[i], 'kos_photo', { kosId: kos.id })
+        .then((key) => post('owner/photos/upload', { kosId: kos.id, key }))
         .catch((err) => toast(`${list[i].name}: ${err.message}`, 'error'))
     }
     await reload()
@@ -187,7 +187,7 @@ export function KosPhotos() {
   }
 
   const reorder = async (ids) => {
-    await post('owner/photos/reorder', { kos_id: kos.id, ids }).catch((err) => toast(err.message, 'error'))
+    await post('owner/photos/reorder', { kosId: kos.id, ids }).catch((err) => toast(err.message, 'error'))
     reload()
   }
   const move = (i, dir) => {

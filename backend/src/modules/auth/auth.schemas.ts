@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { requiredString } from '#/helpers/validation.ts'
 
-/** Passwords are not trimmed; non-strings count as empty. */
-const rawPassword = z.unknown().optional().transform((value) => (typeof value === 'string' ? value : ''))
+/** Passwords are not trimmed. Missing counts as empty; the service decides whether that is allowed. */
+const rawPassword = z.string({ error: 'Password harus berupa teks' }).default('')
 
 export const loginSchema = z.object({
   email: requiredString('Email', 190),
@@ -20,8 +20,8 @@ export const registerSchema = z.object({
 export const profileSchema = z.object({
   name: requiredString('Nama', 120),
   phone: requiredString('No. HP', 30),
-  current_password: rawPassword,
-  new_password: rawPassword,
+  currentPassword: rawPassword,
+  newPassword: rawPassword,
 })
 
 export const avatarSchema = z.object({
@@ -29,7 +29,7 @@ export const avatarSchema = z.object({
 })
 
 export const bankAccountSchema = z.object({
-  bank_name: requiredString('Nama bank', 80),
-  bank_account_no: requiredString('No. rekening', 40),
-  bank_account_name: requiredString('Nama pemilik rekening', 120),
+  bankName: requiredString('Nama bank', 80),
+  bankAccountNo: requiredString('No. rekening', 40),
+  bankAccountName: requiredString('Nama pemilik rekening', 120),
 })

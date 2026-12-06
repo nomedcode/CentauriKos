@@ -10,10 +10,10 @@ export default function Withdrawals() {
   const [status, setStatus] = useState('requested')
   const { data, loading, error, reload } = useApi('admin/withdrawals/list', { status })
   const [dialog, setDialog] = useState(null)
-  const [form, setForm] = useState({ transfer_ref: '', admin_note: '' })
+  const [form, setForm] = useState({ transferRef: '', adminNote: '' })
 
   const open = (w, action) => {
-    setForm({ transfer_ref: '', admin_note: '' })
+    setForm({ transferRef: '', adminNote: '' })
     setDialog({ w, action })
   }
 
@@ -54,12 +54,12 @@ export default function Withdrawals() {
               {!data && <SkeletonRows columns={7} />}
               {(data || []).map((w) => (
                 <TableRow key={w.id}>
-                  <TableCell>{formatDateTime(w.created_at)}</TableCell>
-                  <TableCell>{w.owner_name}<br /><small>{w.owner_email}</small></TableCell>
+                  <TableCell>{formatDateTime(w.createdAt)}</TableCell>
+                  <TableCell>{w.ownerName}<br /><small>{w.ownerEmail}</small></TableCell>
                   <TableCell align="right">{rupiah(w.amount)}</TableCell>
-                  <TableCell>{w.bank_name} · {w.bank_account_no}<br /><small>a.n. {w.bank_account_name}</small></TableCell>
+                  <TableCell>{w.bankName} · {w.bankAccountNo}<br /><small>a.n. {w.bankAccountName}</small></TableCell>
                   <TableCell><WithdrawalStatus status={w.status} /></TableCell>
-                  <TableCell>{[w.transfer_ref && `Ref: ${w.transfer_ref}`, w.admin_note].filter(Boolean).join(' · ') || '-'}</TableCell>
+                  <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
                   <TableCell align="right">
                     {w.status === 'requested' && (
                       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
@@ -79,9 +79,9 @@ export default function Withdrawals() {
         <DialogTitle>{dialog?.action === 'paid' ? 'Konfirmasi Transfer' : 'Tolak Penarikan'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            {dialog && <Typography variant="body2" color="text.secondary">{rupiah(dialog.w.amount)} ke {dialog.w.bank_name} {dialog.w.bank_account_no} a.n. {dialog.w.bank_account_name}</Typography>}
-            {dialog?.action === 'paid' && <TextField label="No. referensi transfer" value={form.transfer_ref} onChange={(e) => setForm({ ...form, transfer_ref: e.target.value })} />}
-            <TextField label={dialog?.action === 'paid' ? 'Catatan (opsional)' : 'Alasan penolakan'} multiline minRows={2} value={form.admin_note} onChange={(e) => setForm({ ...form, admin_note: e.target.value })} />
+            {dialog && <Typography variant="body2" color="text.secondary">{rupiah(dialog.w.amount)} ke {dialog.w.bankName} {dialog.w.bankAccountNo} a.n. {dialog.w.bankAccountName}</Typography>}
+            {dialog?.action === 'paid' && <TextField label="No. referensi transfer" value={form.transferRef} onChange={(e) => setForm({ ...form, transferRef: e.target.value })} />}
+            <TextField label={dialog?.action === 'paid' ? 'Catatan (opsional)' : 'Alasan penolakan'} multiline minRows={2} value={form.adminNote} onChange={(e) => setForm({ ...form, adminNote: e.target.value })} />
           </Stack>
         </DialogContent>
         <DialogActions>

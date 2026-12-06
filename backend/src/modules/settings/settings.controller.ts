@@ -10,9 +10,9 @@ export const getConfig = factory.createHandlers(async (c) => {
 export const saveSettings = factory.createHandlers(validateJson(saveSettingsSchema), async (c) => {
   const input = c.req.valid('json')
   const saved = await settingsService.saveSettings({
-    platformFeePercent: input.platform_fee_percent,
-    paymentWindowHours: input.payment_window_hours,
-    minWithdrawal: input.min_withdrawal,
+    platformFeePercent: input.platformFeePercent,
+    paymentWindowHours: input.paymentWindowHours,
+    minWithdrawal: input.minWithdrawal,
   })
   return c.json(saved)
 })

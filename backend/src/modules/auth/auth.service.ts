@@ -47,10 +47,10 @@ async function reloadPublicUser(userId: number): Promise<PublicUser> {
 
 async function login(email: string, password: string): Promise<AuthResult> {
   const user = await userRepository.findByEmail(email.toLowerCase())
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
     fail('Email atau kata sandi salah', 401)
   }
-  if (!user.is_active) {
+  if (!user.isActive) {
     fail('Akun Anda dinonaktifkan. Hubungi admin.', 403)
   }
   return issueSession(user)
@@ -86,7 +86,7 @@ async function register(input: RegisterInput): Promise<AuthResult> {
 
 async function updateProfile(user: User, input: ProfileInput): Promise<PublicUser> {
   if (input.newPassword !== '') {
-    if (!(await verifyPassword(input.currentPassword, user.password_hash))) {
+    if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
       fail('Kata sandi saat ini salah', 422)
     }
     if (input.newPassword.length < MIN_PASSWORD_LENGTH) {

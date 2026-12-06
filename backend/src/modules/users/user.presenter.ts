@@ -9,9 +9,9 @@ export function toPublicUser(user: User): PublicUser {
     email: user.email,
     phone: user.phone,
     avatar: user.avatar,
-    bank_name: user.bank_name,
-    bank_account_no: user.bank_account_no,
-    bank_account_name: user.bank_account_name,
-    created_at: user.created_at,
+    bankName: user.bankName,
+    bankAccountNo: user.bankAccountNo,
+    bankAccountName: user.bankAccountName,
+    createdAt: user.createdAt,
   }
 }

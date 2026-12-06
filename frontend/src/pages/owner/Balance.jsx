@@ -26,7 +26,7 @@ export default function Balance() {
         <Box sx={gridCols(1, 2, 4)}>
           <StatCard icon="account_balance_wallet" label="Saldo tersedia" value={rupiah(data.balance.balance)} />
           <StatCard icon="payments" label="Total pendapatan" value={rupiah(data.balance.earned)} />
-          <StatCard icon="hourglass_top" label="Sedang diproses" value={rupiah(data.balance.pending_withdrawal)} />
+          <StatCard icon="hourglass_top" label="Sedang diproses" value={rupiah(data.balance.pendingWithdrawal)} />
           <StatCard icon="check_circle" label="Sudah ditarik" value={rupiah(data.balance.withdrawn)} />
         </Box>
       ) : <StatGridSkeleton count={4} cols={[1, 2, 4]} />}
@@ -55,11 +55,11 @@ export function WithdrawHistory() {
         <TableBody>
           {data.items.map((w) => (
             <TableRow key={w.id}>
-              <TableCell>{formatDateTime(w.created_at)}</TableCell>
+              <TableCell>{formatDateTime(w.createdAt)}</TableCell>
               <TableCell align="right">{rupiah(w.amount)}</TableCell>
-              <TableCell>{w.bank_name} {w.bank_account_no}</TableCell>
+              <TableCell>{w.bankName} {w.bankAccountNo}</TableCell>
               <TableCell><WithdrawalStatus status={w.status} /></TableCell>
-              <TableCell>{[w.transfer_ref && `Ref: ${w.transfer_ref}`, w.admin_note].filter(Boolean).join(' · ') || '-'}</TableCell>
+              <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
             </TableRow>
           ))}
           {!data.items.length && (
@@ -80,8 +80,8 @@ function BankSummary({ user }) {
     <Paper variant="outlined" sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
       <Box sx={{ width: 44, height: 44, borderRadius: 1, bgcolor: 'grey.100', display: 'grid', placeItems: 'center', flexShrink: 0 }}><AccountBalanceOutlinedIcon /></Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 600 }}>{user.bank_name} · {user.bank_account_no}</Typography>
-        <Typography variant="body2" color="text.secondary">a.n. {user.bank_account_name}</Typography>
+        <Typography sx={{ fontWeight: 600 }}>{user.bankName} · {user.bankAccountNo}</Typography>
+        <Typography variant="body2" color="text.secondary">a.n. {user.bankAccountName}</Typography>
       </Box>
       <Button component={RouterLink} to={`${BASE}/bank`} size="small">Ubah</Button>
     </Paper>
@@ -96,12 +96,12 @@ export function WithdrawForm() {
   const [amount, setAmount] = useState('')
   const [saving, setSaving] = useState(false)
   const balance = data.balance.balance
-  const min = data.min_withdrawal
+  const min = data.minWithdrawal
   const value = Number(amount) || 0
   const error = value && value < min ? `Minimal penarikan ${rupiah(min)}` : value > balance ? 'Melebihi saldo tersedia' : ''
   const quick = [100000, 500000, 1000000].filter((v) => v >= min && v < balance)
 
-  if (!user.bank_account_no) {
+  if (!user.bankAccountNo) {
     return (
       <Alert severity="warning" action={<Button component={RouterLink} to={`${BASE}/bank`} color="inherit" size="small">Isi rekening</Button>}>
         Isi rekening bank dulu supaya saldo bisa ditransfer.
@@ -151,9 +151,9 @@ export function BankForm() {
   const { user, setUser } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ bank_name: user.bank_name || '', bank_account_no: user.bank_account_no || '', bank_account_name: user.bank_account_name || user.name })
+  const [form, setForm] = useState({ bankName: user.bankName || '', bankAccountNo: user.bankAccountNo || '', bankAccountName: user.bankAccountName || user.name })
   const [saving, setSaving] = useState(false)
-  const firstTime = !user.bank_account_no
+  const firstTime = !user.bankAccountNo
 
   const submit = async (e) => {
     e.preventDefault()
@@ -174,12 +174,12 @@ export function BankForm() {
         <Autocomplete
           freeSolo
           options={BANKS}
-          inputValue={form.bank_name}
-          onInputChange={(e, v) => setForm((f) => ({ ...f, bank_name: v }))}
+          inputValue={form.bankName}
+          onInputChange={(e, v) => setForm((f) => ({ ...f, bankName: v }))}
           renderInput={(params) => <TextField {...params} label="Nama bank" required placeholder="Pilih atau ketik nama bank" />}
         />
-        <TextField label="Nomor rekening" required value={form.bank_account_no} onChange={(e) => setForm({ ...form, bank_account_no: digits(e.target.value) })} slotProps={{ htmlInput: { inputMode: 'numeric' } }} helperText="Hanya angka, tanpa spasi atau tanda baca." />
-        <TextField label="Nama pemilik rekening" required value={form.bank_account_name} onChange={(e) => setForm({ ...form, bank_account_name: e.target.value })} helperText="Harus sama dengan nama di rekening bank." />
+        <TextField label="Nomor rekening" required value={form.bankAccountNo} onChange={(e) => setForm({ ...form, bankAccountNo: digits(e.target.value) })} slotProps={{ htmlInput: { inputMode: 'numeric' } }} helperText="Hanya angka, tanpa spasi atau tanda baca." />
+        <TextField label="Nama pemilik rekening" required value={form.bankAccountName} onChange={(e) => setForm({ ...form, bankAccountName: e.target.value })} helperText="Harus sama dengan nama di rekening bank." />
       </FormSection>
       <Button type="submit" variant="contained" disabled={saving} sx={{ alignSelf: 'flex-start' }}>{saving ? 'Menyimpan...' : 'Simpan rekening'}</Button>
     </Stack>

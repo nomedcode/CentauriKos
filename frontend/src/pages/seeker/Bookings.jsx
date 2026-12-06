@@ -36,8 +36,8 @@ export default function Bookings() {
                     <Typography variant="caption" color="text.secondary">{b.code}</Typography>
                     <BookingStatus status={b.status} />
                   </Stack>
-                  <Typography sx={{ fontWeight: 500 }} noWrap>{b.kos_name}</Typography>
-                  <Typography variant="body2" color="text.secondary">{b.room_name} · {b.months} bulan · mulai {formatDate(b.start_date)}</Typography>
+                  <Typography sx={{ fontWeight: 500 }} noWrap>{b.kosName}</Typography>
+                  <Typography variant="body2" color="text.secondary">{b.roomName} · {b.months} bulan · mulai {formatDate(b.startDate)}</Typography>
                   <Typography sx={{ fontWeight: 700, mt: 1 }}>{rupiah(b.total)}</Typography>
                 </Box>
               </CardActionArea>

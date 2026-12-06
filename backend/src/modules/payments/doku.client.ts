@@ -1,7 +1,7 @@
 import { createHash, createHmac, createPrivateKey, createSign } from 'node:crypto'
 import type { KeyObject } from 'node:crypto'
 import { env } from '#/config/env.ts'
-import { toJakartaIso } from '#/helpers/date.ts'
+import { toIsoWithOffset } from '#/helpers/date.ts'
 import { randomDigits } from '#/helpers/random.ts'
 
 /** DOKU SNAP API client for QRIS (MPM) payments. */
@@ -90,7 +90,7 @@ async function accessToken(): Promise<string> {
   }
 
   const clientId = env.DOKU_CLIENT_ID ?? ''
-  const timestamp = toJakartaIso()
+  const timestamp = toIsoWithOffset()
   const signature = createSign('RSA-SHA256').update(`${clientId}|${timestamp}`).sign(privateKey(), 'base64')
 
   const data = await postJson(TOKEN_PATH, '{"grantType":"client_credentials"}', {
@@ -111,7 +111,7 @@ async function accessToken(): Promise<string> {
 async function signedPost(path: string, payload: object): Promise<DokuResponse> {
   const token = await accessToken()
   const body = JSON.stringify(payload)
-  const timestamp = toJakartaIso()
+  const timestamp = toIsoWithOffset()
 
   return postJson(path, body, {
     'Content-Type': 'application/json',
@@ -131,7 +131,7 @@ export async function generateQr(partnerReferenceNo: string, amount: number, exp
     amount: { value: `${amount}.00`, currency: 'IDR' },
     merchantId: env.DOKU_MERCHANT_ID,
     terminalId: env.DOKU_TERMINAL_ID,
-    validityPeriod: toJakartaIso(expiresAt),
+    validityPeriod: toIsoWithOffset(expiresAt),
     additionalInfo: {
       postalCode: env.DOKU_POSTAL_CODE,
       feeType: '1',

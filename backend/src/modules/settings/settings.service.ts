@@ -1,19 +1,19 @@
 import { isDemoMode, isDokuConfigured } from '#/config/features.ts'
 import { settingsRepository } from './settings.repository.ts'
 
-/** Defaults used when a key has no row in the `settings` table. */
-const SETTING_DEFAULTS = {
-  platform_fee_percent: '2.5',
-  payment_window_hours: '24',
-  min_withdrawal: '50000',
+/** Each setting's key in the `settings` table and the value used when it has no row. */
+const SETTING_COLUMNS = {
+  platformFeePercent: { key: 'platform_fee_percent', defaultValue: '2.5' },
+  paymentWindowHours: { key: 'payment_window_hours', defaultValue: '24' },
+  minWithdrawal: { key: 'min_withdrawal', defaultValue: '50000' },
 }
 
-export type SettingKey = keyof typeof SETTING_DEFAULTS
+export type SettingName = keyof typeof SETTING_COLUMNS
 
 export interface Settings {
-  platform_fee_percent: number
-  payment_window_hours: number
-  min_withdrawal: number
+  platformFeePercent: number
+  paymentWindowHours: number
+  minWithdrawal: number
 }
 
 export interface SettingsInput {
@@ -27,11 +27,13 @@ export interface SettingsInput {
  * so a change by an admin applies immediately on every Lambda instance.
  */
 async function getSettings(): Promise<Settings> {
-  const stored = { ...SETTING_DEFAULTS, ...(await settingsRepository.findAll()) }
+  const stored = await settingsRepository.findAll()
+  const read = (name: SettingName): string => stored[SETTING_COLUMNS[name].key] ?? SETTING_COLUMNS[name].defaultValue
+
   return {
-    platform_fee_percent: Number(stored.platform_fee_percent),
-    payment_window_hours: Number.parseInt(stored.payment_window_hours, 10),
-    min_withdrawal: Number.parseInt(stored.min_withdrawal, 10),
+    platformFeePercent: Number(read('platformFeePercent')),
+    paymentWindowHours: Number.parseInt(read('paymentWindowHours'), 10),
+    minWithdrawal: Number.parseInt(read('minWithdrawal'), 10),
   }
 }
 
@@ -39,19 +41,19 @@ async function getSettings(): Promise<Settings> {
 async function getPublicConfig() {
   return {
     ...(await getSettings()),
-    payments_enabled: isDokuConfigured() || isDemoMode(),
-    demo_mode: isDemoMode(),
+    paymentsEnabled: isDokuConfigured() || isDemoMode(),
+    demoMode: isDemoMode(),
   }
 }
 
-async function saveSettings(input: SettingsInput): Promise<Record<SettingKey, string>> {
-  const values: Record<SettingKey, string> = {
-    platform_fee_percent: String(Math.round(input.platformFeePercent * 100) / 100),
-    payment_window_hours: String(input.paymentWindowHours),
-    min_withdrawal: String(input.minWithdrawal),
+async function saveSettings(input: SettingsInput): Promise<Record<SettingName, string>> {
+  const values: Record<SettingName, string> = {
+    platformFeePercent: String(Math.round(input.platformFeePercent * 100) / 100),
+    paymentWindowHours: String(input.paymentWindowHours),
+    minWithdrawal: String(input.minWithdrawal),
   }
-  for (const [key, value] of Object.entries(values)) {
-    await settingsRepository.save(key, value)
+  for (const name of Object.keys(values) as SettingName[]) {
+    await settingsRepository.save(SETTING_COLUMNS[name].key, values[name])
   }
   return values
 }

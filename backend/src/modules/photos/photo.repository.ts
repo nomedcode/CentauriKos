@@ -2,9 +2,9 @@ import { execute, query, queryNumber, queryOne, queryValue } from '#/db/query.ts
 
 export interface KosPhoto {
   id: number
-  kos_id: number
+  kosId: number
   path: string
-  sort_order: number
+  sortOrder: number
 }
 
 export const photoRepository = {

@@ -12,6 +12,8 @@ Users register as seeker or owner. Admins are created by `npm run seed` only.
 
 ## Data model
 
+Tables and columns are snake_case. The API and the code use the same names in camelCase (`price_monthly` → `priceMonthly`).
+
 | Table | Notes |
 | --- | --- |
 | `users` | `role`, contact info, `avatar`, bank account fields (owners), `is_active` |
@@ -38,18 +40,18 @@ pending ──owner approves──► awaiting_payment ──QRIS paid──► 
 ```
 
 - **Create** (`bookings/create`): the seeker picks a room type, start date and months. The price is quoted and stored on the booking.
-- **Approve** (`bookings/approve`): needs a free unit. Sets `payment_due_at = now + payment_window_hours` (default 24).
-- **Occupancy:** a unit counts as taken by bookings in `awaiting_payment` or `paid` whose `end_date` is in the future (`roomRepository.countOccupiedUnits`). `available_units = total_units − occupied`.
+- **Approve** (`bookings/approve`): needs a free unit. Sets `paymentDueAt = now + paymentWindowHours` (default 24).
+- **Occupancy:** a unit counts as taken by bookings in `awaiting_payment` or `paid` whose `end_date` is in the future (`roomRepository.countOccupiedUnits`). `availableUnits = totalUnits − occupied`.
 - **Expiry:** `expireOverdueBookings()` (`bookings/booking-expiry.ts`) runs lazily when bookings are read. Before expiring, it reconciles pending payments with DOKU, so a late payment that did go through still wins.
 - Months are added with day clamping (`addMonths` in `helpers/date.ts`: Jan 31 + 1 month = Feb 28/29).
 
 ## Fees and money
 
 - All amounts are integer Rupiah.
-- `calculateQuote(price_monthly, months, fee%)` (`bookings/pricing.ts`): `subtotal = price × months`, `platform_fee = round(subtotal × fee% / 100)`, `total = subtotal + fee`.
-- **The seeker pays the fee.** The owner receives the full rent. The default fee is **2.5%** (`platform_fee_percent`, editable in admin settings). Always read it from `config.platform_fee_percent` on the frontend or `settingsService.getSettings()` on the backend; never hardcode it.
+- `calculateQuote(priceMonthly, months, fee%)` (`bookings/pricing.ts`): `subtotal = price × months`, `platformFee = round(subtotal × fee% / 100)`, `total = subtotal + fee`.
+- **The seeker pays the fee.** The owner receives the full rent. The default fee is **2.5%** (`platform_fee_percent`, editable in admin settings). Always read it from `config.platformFeePercent` on the frontend or `settingsService.getSettings()` on the backend; never hardcode it.
 - **Owner balance** (`withdrawalService.getBalance()`): earned = sum of paid bookings' `subtotal`, minus withdrawals requested or paid.
-- **Withdrawals:** the owner requests an amount ≥ `min_withdrawal` (default Rp50.000) and ≤ balance. The admin transfers it manually, then marks it `paid` (with a transfer reference) or `rejected` (with a note).
+- **Withdrawals:** the owner requests an amount ≥ `minWithdrawal` (default Rp50.000) and ≤ balance. The admin transfers it manually, then marks it `paid` (with a transfer reference) or `rejected` (with a note).
 
 ## Payments
 
@@ -68,9 +70,9 @@ Demo mode: references start with `DEMO-`, and `payments/demo-pay` marks them pai
 
 The kos address uses the standard Indonesian format:
 
-- `region_code`: kelurahan/desa code `XX.XX.XX.XXXX`. Provinsi `XX`, kota/kabupaten `XX.XX`, kecamatan `XX.XX.XX`.
-- `province`, `city`, `district` (kecamatan), `village` (kelurahan/desa): names **resolved on the server** from `region_code` by `regionService.resolvePath()`. Clients never send names.
-- `postal_code`: optional, 5 digits.
+- `regionCode`: kelurahan/desa code `XX.XX.XX.XXXX`. Provinsi `XX`, kota/kabupaten `XX.XX`, kecamatan `XX.XX.XX`.
+- `province`, `city`, `district` (kecamatan), `village` (kelurahan/desa): names **resolved on the server** from `regionCode` by `regionService.resolvePath()`. Clients never send names.
+- `postalCode`: optional, 5 digits.
 - `address`: street, house number, RT/RW, landmark. Shown publicly.
 
 `GET /api/regions` returns provinces. `GET /api/regions?parent=<code>` returns the direct children of a code. The owner form (`LocationFields` in `frontend/src/pages/owner/KosFields.jsx`) cascades four selectors and caches responses in memory.

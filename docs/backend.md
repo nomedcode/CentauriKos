@@ -100,8 +100,18 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 - **Errors** are user-facing **Bahasa Indonesia**. Throw them with `fail(message, status)`, which never returns. Unexpected errors become a 500 with a generic message and are logged.
 - **Transactions:** wrap a check plus a write that must be atomic in `transaction(async () => { ... })` and lock rows with `... FOR UPDATE` (see `bookingService.approve`, `applyPayment`). Every repository call inside the callback automatically uses the transaction's connection (AsyncLocalStorage). Nested calls join the outer transaction.
 - **SQL:** always use `?` placeholders. Arrays expand for `IN (?)`. Guard against empty arrays.
-- **Dates:** the DB stores Jakarta wall-clock time and Lambda runs in UTC. Never use `new Date().toISOString().slice(0, 10)` for "today". Use `helpers/date.ts` (`todayInJakarta`, `toSqlDateTime`, `addMonths`, …) or SQL `NOW()`/`CURDATE()`. Each DB connection runs `SET time_zone = '+07:00'`.
-- **Settings:** `settingsService.getSettings()` reads the table on every call (no cache across Lambda invocations). To add a key, add it to `SETTING_DEFAULTS` and `Settings` in `settings.service.ts`.
+- **Naming: snake_case in the database, camelCase everywhere else.**
+  - Write SQL with the real column names (`SELECT kos_id, created_at ...`). `query()` converts every column name to camelCase, so the row comes back as `{ kosId, createdAt }`. Type rows with camelCase fields. Aliases are converted too (`AS kos_name` → `kosName`).
+  - Request bodies, query parameters and responses are camelCase (`{ roomTypeId, startDate }`, `?minPrice=`).
+  - Values stay as they are: status values (`awaiting_payment`), setting keys in the `settings` table (`platform_fee_percent`) and upload purposes (`kos_photo`) are data, not field names.
+  - Third-party payloads follow their own spec: DOKU's request and response fields and S3's presigned POST fields are not renamed.
+- **Request types are strict:** bodies are JSON, so text fields must be strings and numeric fields must be numbers (`"3"` is rejected with "X harus berupa angka"). Query parameters are always strings; read them with `queryString`/`queryInt`.
+- **Time zones: the server is UTC only.**
+  - Every DB connection runs `SET time_zone = '+00:00'`, so `NOW()`/`CURDATE()` and DATETIME columns are UTC.
+  - mysql2 returns DATETIME columns as JS `Date` objects (typed as `Date` in row interfaces) and writes `Date` parameters as UTC. Responses therefore carry ISO strings like `"2026-12-06T09:55:35.000Z"`, and the frontend shows them in the visitor's time zone (`formatDate`/`formatDateTime` in `frontend/src/api.js`).
+  - DATE columns (`start_date`, `end_date`) are plain `"YYYY-MM-DD"` calendar dates with no time zone. Do calendar math with `helpers/date.ts` (`todayUtc`, `addDays`, `addMonths`, `isValidDate`).
+  - Never format times in a local zone on the server.
+- **Settings:** `settingsService.getSettings()` reads the table on every call (no cache across Lambda invocations). To add one, add its table key and default to `SETTING_COLUMNS` and the field to `Settings` in `settings.service.ts`.
 - **No module-level state** besides caches that are safe to lose (Lambda reuses or discards instances at any time).
 - Keep comments for the *why*. Prefer clear names over comments.
 
@@ -109,20 +119,20 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 
 | Helper | Purpose |
 | --- | --- |
-| `query<T>(sql, params)`, `queryOne`, `queryValue`, `queryNumber` (`db/query.ts`) | All rows, first row or `null`, first column, first column as a number |
+| `query<T>(sql, params)`, `queryOne`, `queryValue`, `queryNumber` (`db/query.ts`) | All rows, first row or `null`, first column, first column as a number. Column names come back camelCase |
 | `execute(sql, params)` | INSERT/UPDATE/DELETE → `{ affectedRows, insertId }` |
 | `transaction(fn)` | Runs `fn` in a transaction; rolls back on throw |
 | `fail(message, status)` (`helpers/http-error.ts`) | Throws a user-facing `HttpError` |
 | `requiredString(label, max)`, `optionalString(label, max)` (`helpers/validation.ts`) | Trimmed string. Empty optional → `null`. Messages: "X wajib diisi", "X maksimal N karakter" |
-| `requiredInt(label, {min, max})`, `optionalInt(...)` | Integer from a number or numeric string. "X harus berupa angka", "X di luar batas yang diizinkan" |
-| `idList()` | Array of positive unique ids; invalid entries dropped |
+| `requiredInt(label, {min, max})`, `optionalInt(...)` | JSON integer (not a string). Missing optional → `null`. "X harus berupa angka", "X di luar batas yang diizinkan" |
+| `idList(label)` | Array of positive integer ids, duplicates removed, missing → `[]`. "X tidak valid" |
 | `validateJson(schema)` | Hono middleware; first problem → 422. Use `c.req.valid('json')` in the handler |
 | `queryString(c, key)`, `queryInt(c, key, fallback)` (`helpers/request.ts`) | Lenient query-string readers |
 | `requireRole(...roles)`, `currentUser(c)` (`middleware/require-role.ts`) | Route guard (no roles = any signed-in user); the guarded user in a handler |
 | `c.get('user')` | Current user or `null` (set by `middleware/auth.ts` for every request) |
 | `createToken(user)`, `verifyToken(token)` (`helpers/token.ts`) | JWT (HS256, `JWT_SECRET`, `JWT_EXPIRES_DAYS`) |
 | `hashPassword`, `verifyPassword` (`helpers/password.ts`) | bcrypt; accepts old PHP `$2y$` hashes |
-| `todayInJakarta`, `toSqlDateTime`, `sqlDateTimeToIso`, `addDays`, `addMonths`, `isValidDate` (`helpers/date.ts`) | Jakarta-time date handling |
+| `todayUtc`, `addDays`, `addMonths`, `isValidDate`, `compactDate`, `toIsoWithOffset` (`helpers/date.ts`) | UTC calendar-date math; `toIsoWithOffset` is the `+00:00` timestamp format DOKU expects |
 | `formatRupiah(n)` (`helpers/money.ts`) | `Rp1.500.000` for messages |
 | `randomHex(bytes)` (`helpers/random.ts`) | Random codes and file names |
 | `createImageUploadTarget`, `claimUploadedImage` (`storage/image-upload.ts`) | Two-step image upload, see below |
@@ -141,13 +151,13 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 
 Images never pass through the API (Lambda has a 6 MB request limit):
 
-1. `POST /api/uploads/presign {purpose: 'avatar' | 'kos_photo', kos_id?, content_type, size}`
+1. `POST /api/uploads/presign {purpose: 'avatar' | 'kos_photo', kosId?, contentType, size}`
    - Checks permissions, the type (JPG/PNG/WEBP) and the size (≤ 5 MB).
    - Returns `{ key, url, fields }`.
 2. The browser POSTs `fields` + `file` as multipart to `url`:
    - an S3 presigned POST in production;
    - the dev-only receiver `/api/uploads/local` with an HMAC-signed policy when `STORAGE_DRIVER=local`.
-3. `POST /api/auth/avatar {key}` or `POST /api/owner/photos/upload {kos_id, key}`:
+3. `POST /api/auth/avatar {key}` or `POST /api/owner/photos/upload {kosId, key}`:
    - `claimUploadedImage` checks the key's folder, reads the first bytes to confirm a real image, and rejects keys already in use;
    - then the public path `/uploads/<folder>/<file>` is stored.
 
@@ -159,46 +169,46 @@ Auth column: `public` = no login; `optional` = response varies when signed in; `
 
 | Endpoint | Method | Auth | Purpose |
 | --- | --- | --- | --- |
-| `config` | GET | public | Fee %, payment window, min withdrawal, `payments_enabled`, `demo_mode` |
+| `config` | GET | public | Fee %, payment window, min withdrawal, `paymentsEnabled`, `demoMode` |
 | `facilities` | GET | public | Facility list |
 | `regions` | GET | public | Provinces, or children of `?parent=` |
 | `newsletter/subscribe` | POST | public | `{email}` |
 | `auth/me` | GET | optional | Current user or `null` |
 | `auth/login` | POST | public | `{email, password}` → `{user, token}` |
 | `auth/register` | POST | public | `{role, name, email, phone, password}` → `{user, token}` |
-| `auth/profile` | POST | user | Update name, phone, password (`current_password`, `new_password`) |
+| `auth/profile` | POST | user | Update name, phone, password (`currentPassword`, `newPassword`) |
 | `auth/avatar` | POST | user | `{key}` from `uploads/presign` → user |
-| `uploads/presign` | POST | user | `{purpose, kos_id?, content_type, size}` → `{key, url, fields}` |
-| `properties/search` | GET | optional | `q, city, type, facilities=1,2, min_price, max_price, available=1, sort, page, limit (≤48)` → `{items, total, page, pages}` |
+| `uploads/presign` | POST | user | `{purpose, kosId?, contentType, size}` → `{key, url, fields}` |
+| `properties/search` | GET | optional | `q, city, type, facilities=1,2, minPrice, maxPrice, available=1, sort, page, limit (≤48)` → `{items, total, page, pages}` |
 | `properties/detail` | GET | optional | `?id=` kos with photos, facilities, rooms, reviews, owner |
 | `properties/cities` | GET | public | Cities with active kos |
 | `favorites/list` | GET | seeker | |
-| `favorites/toggle` | POST | seeker | `{kos_id}` → `{is_favorite}` |
-| `bookings/quote` | GET | public | `?room_type_id, months, start_date` → price breakdown |
-| `bookings/create` | POST | seeker | `{room_type_id, months, start_date, note}` |
-| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kos_id, q` |
+| `favorites/toggle` | POST | seeker | `{kosId}` → `{isFavorite}` |
+| `bookings/quote` | GET | public | `?roomTypeId, months, startDate` → price breakdown |
+| `bookings/create` | POST | seeker | `{roomTypeId, months, startDate, note}` |
+| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kosId, q` |
 | `bookings/detail` | GET | user | `?id=`; must be a party to the booking, or admin |
 | `bookings/approve` / `reject` | POST | owner | `{id}` / `{id, reason}` |
 | `bookings/cancel` | POST | seeker | `{id}`; only `pending` / `awaiting_payment` |
-| `payments/create` | POST | seeker | `{booking_id}` → QR payment |
-| `payments/reconcile` | POST | seeker, owner, admin | `{booking_id}`; re-check payment status |
+| `payments/create` | POST | seeker | `{bookingId}` → QR payment |
+| `payments/reconcile` | POST | seeker, owner, admin | `{bookingId}`; re-check payment status |
 | `payments/demo-pay` | POST | seeker | Demo mode only |
 | `payments/doku-notify` | POST | public | DOKU callback |
-| `reviews/create` | POST | seeker | `{booking_id, rating, comment}`; paid booking only, one review each |
+| `reviews/create` | POST | seeker | `{bookingId, rating, comment}`; paid booking only, one review each |
 | `owner/stats` | GET | owner | Dashboard numbers and balance |
 | `owner/properties/list` | GET | owner | |
-| `owner/properties/save` | POST | owner | Create/update kos; `{id?, name, type, region_code, postal_code, address, description, rules, facilities[], status}` |
+| `owner/properties/save` | POST | owner | Create/update kos; `{id?, name, type, regionCode, postalCode, address, description, rules, facilities[], status}` |
 | `owner/properties/delete` | POST | owner | `{id}` |
-| `owner/photos/upload` | POST | owner | `{kos_id, key}` from `uploads/presign` |
-| `owner/photos/delete` / `reorder` | POST | owner | `{id}` / `{kos_id, ids[]}` |
+| `owner/photos/upload` | POST | owner | `{kosId, key}` from `uploads/presign` |
+| `owner/photos/delete` / `reorder` | POST | owner | `{id}` / `{kosId, ids[]}` |
 | `owner/rooms/save` / `delete` | POST | owner | Room types |
 | `owner/bank` | POST | owner | Bank account → user |
-| `owner/withdrawals/list` | GET | owner | Balance + history + `min_withdrawal` |
+| `owner/withdrawals/list` | GET | owner | Balance + history + `minWithdrawal` |
 | `owner/withdrawals/request` | POST | owner | `{amount}` |
 | `admin/stats` | GET | admin | |
 | `admin/users/list`, `toggle` | GET/POST | admin | |
 | `admin/properties/list`, `status` | GET/POST | admin | Suspend/activate kos |
-| `admin/withdrawals/list`, `process` | GET/POST | admin | `{id, action: 'paid' \| 'rejected', transfer_ref?, admin_note?}` |
+| `admin/withdrawals/list`, `process` | GET/POST | admin | `{id, action: 'paid' \| 'rejected', transferRef?, adminNote?}` |
 | `admin/facilities/save`, `delete` | POST | admin | |
 | `admin/settings/save` | POST | admin | Fee %, payment window, min withdrawal |
 

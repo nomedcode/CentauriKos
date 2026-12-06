@@ -1,12 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise'
+import { camelCaseRow } from './column-case.ts'
 import { getPool } from './pool.ts'
 
 /**
- * A value that can be bound to a `?` placeholder.
+ * A value that can be bound to a `?` placeholder. Dates are written as UTC.
  * Arrays expand to a comma separated list, e.g. `WHERE id IN (?)` with `[[1, 2, 3]]`.
  */
-export type SqlValue = string | number | boolean | null | SqlValue[]
+export type SqlValue = string | number | boolean | null | Date | SqlValue[]
 
 export interface ExecuteResult {
   affectedRows: number
@@ -21,10 +22,13 @@ function executor(): Pool | PoolConnection {
   return transactionStorage.getStore() ?? getPool()
 }
 
-/** Runs a SELECT and returns all rows. */
+/**
+ * Runs a SELECT and returns all rows. Column names are converted to camelCase,
+ * e.g. `SELECT created_at, kos_id AS kos` gives `{ createdAt, kos }`.
+ */
 export async function query<T>(sql: string, params: SqlValue[] = []): Promise<T[]> {
   const [rows] = await executor().query<RowDataPacket[]>(sql, params)
-  return rows as T[]
+  return rows.map((row) => camelCaseRow(row)) as T[]
 }
 
 /** Runs a SELECT and returns the first row, or null. */

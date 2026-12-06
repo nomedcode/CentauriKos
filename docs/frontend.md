@@ -35,10 +35,12 @@ import { api, post, useApi } from '../api'
 
 const { data, error, reload } = useApi('owner/withdrawals/list')    // GET on mount; data is null while loading
 const { data } = useApi('properties/search', { city, page })          // re-fetches when params change
-await post('owner/rooms/save', { kos_id, name })                       // throws Error(backendMessage)
+await post('owner/rooms/save', { kosId, name })                       // throws Error(backendMessage)
 const key = await uploadImage(file, 'avatar')                          // presigned upload, then:
 await post('auth/avatar', { key })
 ```
+
+Request and response fields are camelCase (`b.startDate`, `{ roomTypeId, months }`). Numeric fields must be sent as numbers: inputs give strings, so convert with `Number(...)` before posting (the backend rejects `"3"`).
 
 The pattern for mutations:
 
@@ -48,13 +50,15 @@ try { await post(...); toast('Disimpan') } catch (err) { toast(err.message, 'err
 
 Formatters in `api.js`: `rupiah`, `shortRupiah`, `percent`, `formatDate`, `formatDateTime`, and the label maps `KOS_TYPES`, `BOOKING_STATUS`, `WITHDRAWAL_STATUS`.
 
+The API sends timestamps in UTC (`"2026-12-06T09:55:35.000Z"`). `formatDate` and `formatDateTime` show them in the visitor's time zone. Date-only values (`"2026-12-06"`, e.g. booking start/end) are calendar dates and are shown as-is, with no time-zone shift. Always format dates through these helpers, never by slicing the string. A date the visitor picks (e.g. a booking start date) is sent as their local `YYYY-MM-DD`.
+
 ## Auth
 
 `useAuth()` returns `{ user, setUser, config, login, register, logout, openAuth, closeAuth, dialog }`.
 
 - `user`: `undefined` while loading, `null` for guests, otherwise the user object.
 - The login token lives in `localStorage` (`token`). `api()` sends it as `Authorization: Bearer ...` and removes it on a 401. `login`/`register` store it and `logout` deletes it (there is no logout request).
-- `config`: from `config`, e.g. `config.platform_fee_percent`.
+- `config`: from `config`, e.g. `config.platformFeePercent`.
 - `openAuth('login' | 'register', { role, from, required })` opens `AuthDialog`. Registration is 3 steps: role → account → preferences (seeker) or checklist (owner).
 - Protect routes with `role(['owner'], <Page />)` in `App.jsx`. `role(null, ...)` means any signed-in user.
 

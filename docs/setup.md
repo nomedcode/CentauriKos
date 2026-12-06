@@ -59,6 +59,14 @@ There is **no migration tool**. MySQL runs every file in `backend/database/` (mo
 - `regions.sql`: the `regions` table, 91,599 Indonesian regions (Kepmendagri 2025, from cahyadsn/wilayah, MIT).
 - `schema.sql`: all app tables plus default facilities and settings.
 
+MySQL runs in UTC (`--default-time-zone=+00:00` in `docker-compose.yml`), and the app stores every DATETIME in UTC. Databases created before 2026-12-06 stored Jakarta time. Convert them once with:
+
+```bash
+set -a && . ./.env && set +a
+docker compose exec -T db mysql -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" < backend/database/migrations/2026-12-06-utc-datetimes.sql
+docker compose up -d db   # picks up the UTC default time zone
+```
+
 When you change the schema:
 
 1. Edit `schema.sql` so fresh installs get it.

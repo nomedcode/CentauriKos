@@ -23,5 +23,5 @@ export const listForAdmin = factory.createHandlers(async (c) => {
 
 export const toggleActive = factory.createHandlers(validateJson(toggleSchema), async (c) => {
   const isActive = await userService.toggleActive(currentUser(c), c.req.valid('json').id)
-  return c.json({ is_active: isActive })
+  return c.json({ isActive })
 })

@@ -24,26 +24,26 @@ export interface SearchRow {
   address: string
   city: string
   district: string | null
-  created_at: string
-  min_price: number
-  available_units: number
+  createdAt: Date
+  minPrice: number
+  availableUnits: number
   cover: string | null
   rating: string | null
-  review_count: number
-  is_favorite: number
+  reviewCount: number
+  isFavorite: number
 }
 
 export interface KosWithOwner extends Kos {
-  owner_name: string
-  owner_avatar: string | null
-  owner_active: number
-  owner_since: string
+  ownerName: string
+  ownerAvatar: string | null
+  ownerActive: number
+  ownerSince: Date
 }
 
 export interface CityRow {
   city: string
   count: number
-  min_price: number
+  minPrice: number
   cover: string | null
 }
 
@@ -55,10 +55,10 @@ export interface FavoriteKosRow {
   city: string
   district: string | null
   status: KosStatus
-  min_price: number | null
+  minPrice: number | null
   cover: string | null
   rating: string | null
-  review_count: number
+  reviewCount: number
 }
 
 const SORT_SQL: Record<SearchSort, string> = {

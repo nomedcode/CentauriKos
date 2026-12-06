@@ -2,8 +2,8 @@ import mysql from 'mysql2/promise'
 import type { Pool } from 'mysql2/promise'
 import { env } from '#/config/env.ts'
 
-/** All dates in the database are Asia/Jakarta wall-clock time. */
-export const DATABASE_TIME_ZONE = '+07:00'
+/** The database works in UTC: NOW(), CURDATE() and DATETIME columns are all UTC. */
+const DATABASE_TIME_ZONE = '+00:00'
 
 let pool: Pool | null = null
 
@@ -18,9 +18,10 @@ function createPool(): Pool {
     connectionLimit: env.DB_CONNECTION_LIMIT,
     connectTimeout: 20_000,
     enableKeepAlive: true,
-    // Return DATE/DATETIME columns as plain strings ("2026-01-31 13:45:00"), exactly as stored.
-    dateStrings: true,
-    timezone: DATABASE_TIME_ZONE,
+    // DATETIME columns become JS Dates (read and written as UTC), so the API sends ISO strings like
+    // "2026-01-31T06:45:00.000Z". DATE columns stay plain "YYYY-MM-DD" strings.
+    dateStrings: ['DATE'],
+    timezone: 'Z',
     ssl: env.DB_SSL ? 'Amazon RDS' : undefined,
   })
 
