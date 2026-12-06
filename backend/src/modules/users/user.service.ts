@@ -1,4 +1,6 @@
 import { fail } from '#/helpers/http-error.ts'
+import { toPage } from '#/helpers/pagination.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import type { User } from './user.types.ts'
 import { userRepository } from './user.repository.ts'
 import type { AdminUserFilters } from './user.repository.ts'
@@ -11,7 +13,12 @@ async function toggleActive(admin: User, userId: number): Promise<boolean> {
   return userRepository.toggleActive(userId)
 }
 
+async function listForAdmin(filters: AdminUserFilters, page: PageRequest) {
+  const total = await userRepository.countForAdmin(filters)
+  return toPage(await userRepository.listForAdmin(filters, page), total, page)
+}
+
 export const userService = {
-  listForAdmin: (filters: AdminUserFilters) => userRepository.listForAdmin(filters),
+  listForAdmin,
   toggleActive,
 }

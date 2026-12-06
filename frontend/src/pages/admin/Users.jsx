@@ -1,16 +1,18 @@
-import { useState } from 'react'
-import { Button, Chip, Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
-import { formatDate, post, useApi } from '../../api'
+import { Box, Button, Chip, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
+import { formatDate, post, usePagedApi, useUrlFilters } from '../../api'
+import { TablePaging } from '../../components/Paging'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, PageTitle, UserAvatar } from '../../components/Common'
 import { SkeletonRows } from '../../components/Skeletons'
 
 const ROLES = { seeker: 'Pencari', owner: 'Pemilik', admin: 'Admin' }
 
+const PAGE_SIZE = 20
+
 export default function Users() {
   const toast = useToast()
-  const [filters, setFilters] = useState({ role: '', q: '' })
-  const { data, loading, error, reload } = useApi('admin/users/list', filters)
+  const [filters, setFilter] = useUrlFilters()
+  const { items, total, page, limit, setPage, loading, error, reload } = usePagedApi('admin/users/list', filters, PAGE_SIZE)
 
   const toggle = async (u) => {
     try {
@@ -23,11 +25,11 @@ export default function Users() {
   }
 
   return (
-    <Container sx={{ py: 4 }}>
+    <Box>
       <PageTitle title="Pengguna" />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
-        <TextField label="Cari nama atau email" onKeyDown={(e) => e.key === 'Enter' && setFilters({ ...filters, q: e.target.value })} sx={{ maxWidth: { sm: 320 } }} />
-        <TextField select label="Peran" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} sx={{ maxWidth: { sm: 200 } }}>
+        <TextField label="Cari nama atau email" defaultValue={filters.q || ''} onKeyDown={(e) => e.key === 'Enter' && setFilter('q', e.target.value)} sx={{ maxWidth: { sm: 320 } }} />
+        <TextField select label="Peran" value={filters.role || ''} onChange={(e) => setFilter('role', e.target.value)} sx={{ maxWidth: { sm: 200 } }}>
           <MenuItem value="">Semua</MenuItem>
           {Object.entries(ROLES).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
         </TextField>
@@ -35,7 +37,7 @@ export default function Users() {
       <ErrorBox message={error} />
       {(
         <TableContainer component={Paper} variant="outlined">
-          <Table size="small">
+          <Table size="small" sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
             <TableHead>
               <TableRow>
                 <TableCell>Nama</TableCell>
@@ -48,8 +50,8 @@ export default function Users() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {!data && <SkeletonRows columns={7} />}
-              {(data || []).map((u) => (
+              {!items && <SkeletonRows columns={7} />}
+              {(items || []).map((u) => (
                 <TableRow key={u.id}>
                   <TableCell><Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}><UserAvatar name={u.name} src={u.avatar} size={28} /><span>{u.name}</span></Stack></TableCell>
                   <TableCell>{u.email}</TableCell>
@@ -60,10 +62,12 @@ export default function Users() {
                   <TableCell align="right">{u.role !== 'admin' && <Button size="small" color={u.isActive ? 'error' : 'primary'} onClick={() => toggle(u)}>{u.isActive ? 'Nonaktifkan' : 'Aktifkan'}</Button>}</TableCell>
                 </TableRow>
               ))}
+              {items && !items.length && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>Tidak ada pengguna</TableCell></TableRow>}
             </TableBody>
           </Table>
+          <TablePaging total={total} page={page} limit={limit} onChange={setPage} />
         </TableContainer>
       )}
-    </Container>
+    </Box>
   )
 }

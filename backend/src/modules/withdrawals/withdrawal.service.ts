@@ -1,6 +1,8 @@
 import { transaction } from '#/db/query.ts'
 import { fail } from '#/helpers/http-error.ts'
 import { formatRupiah } from '#/helpers/money.ts'
+import { toPage } from '#/helpers/pagination.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import { bookingRepository } from '#/modules/bookings/booking.repository.ts'
 import { settingsService } from '#/modules/settings/settings.service.ts'
 import { userRepository } from '#/modules/users/user.repository.ts'
@@ -35,13 +37,23 @@ async function getBalance(ownerId: number): Promise<OwnerBalance> {
   }
 }
 
-async function getOwnerOverview(ownerId: number) {
+/** The owner's balance and the minimum withdrawal amount. */
+async function getOwnerBalance(ownerId: number) {
   const { minWithdrawal } = await settingsService.getSettings()
   return {
     balance: await getBalance(ownerId),
     minWithdrawal,
-    items: await withdrawalRepository.findForOwner(ownerId),
   }
+}
+
+async function listForOwner(ownerId: number, page: PageRequest) {
+  const total = await withdrawalRepository.countForOwner(ownerId)
+  return toPage(await withdrawalRepository.findForOwner(ownerId, page), total, page)
+}
+
+async function listForAdmin(status: WithdrawalStatus | null, page: PageRequest) {
+  const total = await withdrawalRepository.countForAdmin(status)
+  return toPage(await withdrawalRepository.findAllForAdmin(status, page), total, page)
 }
 
 async function request(owner: User, amount: number): Promise<void> {
@@ -93,8 +105,9 @@ async function process(input: ProcessWithdrawalInput): Promise<void> {
 
 export const withdrawalService = {
   getBalance,
-  getOwnerOverview,
+  getOwnerBalance,
+  listForOwner,
   request,
-  listForAdmin: (status: WithdrawalStatus | null) => withdrawalRepository.findAllForAdmin(status),
+  listForAdmin,
   process,
 }

@@ -1,5 +1,6 @@
 import { execute, query, queryOne, queryValue } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import type { Role, User } from './user.types.ts'
 
 export interface NewUser {
@@ -94,6 +95,22 @@ async function findOneUser(sql: string, params: SqlValue[]): Promise<User | null
   return row ? toUser(row) : null
 }
 
+/** WHERE clause of the admin user list: role and name/email search. */
+function adminUserWhere(filters: AdminUserFilters): { where: string; params: SqlValue[] } {
+  const where = ['1 = 1']
+  const params: SqlValue[] = []
+
+  if (filters.role) {
+    where.push('role = ?')
+    params.push(filters.role)
+  }
+  if (filters.search !== '') {
+    where.push('(name LIKE ? OR email LIKE ?)')
+    params.push(`%${filters.search}%`, `%${filters.search}%`)
+  }
+  return { where: where.join(' AND '), params }
+}
+
 export const userRepository = {
   findById(id: number): Promise<User | null> {
     return findOneUser('SELECT * FROM users WHERE id = ?', [id])
@@ -156,26 +173,20 @@ export const userRepository = {
     await query('SELECT id FROM users WHERE id = ? FOR UPDATE', [id])
   },
 
-  async listForAdmin(filters: AdminUserFilters): Promise<AdminUserListItem[]> {
-    const where = ['1 = 1']
-    const params: SqlValue[] = []
+  async countForAdmin(filters: AdminUserFilters): Promise<number> {
+    const { where, params } = adminUserWhere(filters)
+    return Number(await queryValue(`SELECT COUNT(*) FROM users WHERE ${where}`, params))
+  },
 
-    if (filters.role) {
-      where.push('role = ?')
-      params.push(filters.role)
-    }
-    if (filters.search !== '') {
-      where.push('(name LIKE ? OR email LIKE ?)')
-      params.push(`%${filters.search}%`, `%${filters.search}%`)
-    }
-
+  async listForAdmin(filters: AdminUserFilters, page: PageRequest): Promise<AdminUserListItem[]> {
+    const { where, params } = adminUserWhere(filters)
     const rows = await query<AdminUserListRow>(
       `SELECT id, role, name, email, phone, avatar, is_active, created_at
        FROM users
-       WHERE ${where.join(' AND ')}
-       ORDER BY created_at DESC
-       LIMIT 500`,
-      params,
+       WHERE ${where}
+       ORDER BY created_at DESC, id DESC
+       LIMIT ? OFFSET ?`,
+      [...params, page.limit, page.offset],
     )
     return rows.map(toAdminUserListItem)
   },

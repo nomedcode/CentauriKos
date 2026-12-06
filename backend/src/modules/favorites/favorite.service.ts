@@ -1,11 +1,14 @@
 import { fail } from '#/helpers/http-error.ts'
+import { toPage } from '#/helpers/pagination.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import { toFavoriteCard } from '#/modules/properties/property.presenter.ts'
 import { propertyRepository } from '#/modules/properties/property.repository.ts'
 import { favoriteRepository } from './favorite.repository.ts'
 
-async function list(userId: number) {
-  const rows = await propertyRepository.findFavoritesOf(userId)
-  return rows.map(toFavoriteCard)
+async function list(userId: number, page: PageRequest) {
+  const total = await propertyRepository.countFavoritesOf(userId)
+  const rows = await propertyRepository.findFavoritesOf(userId, page)
+  return toPage(rows.map(toFavoriteCard), total, page)
 }
 
 /** Adds or removes a kos from the user's favorites. Returns the new state. */

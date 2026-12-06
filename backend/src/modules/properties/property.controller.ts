@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { factory } from '#/helpers/factory.ts'
+import { readPage } from '#/helpers/pagination.ts'
 import { queryInt, queryString } from '#/helpers/request.ts'
 import { idList, optionalInt, optionalString, requiredInt, requiredString, validateJson } from '#/helpers/validation.ts'
 import { currentUser } from '#/middleware/require-role.ts'
@@ -8,8 +9,12 @@ import { propertyService } from './property.service.ts'
 import { KOS_TYPES } from './property.types.ts'
 import type { KosType } from './property.types.ts'
 
-const MAX_PAGE_SIZE = 48
-const DEFAULT_PAGE_SIZE = 12
+const SEARCH_PAGE_SIZE = 12
+const SEARCH_MAX_PAGE_SIZE = 48
+const OWNER_PAGE_SIZE = 12
+const ADMIN_PAGE_SIZE = 20
+const CITY_LIMIT = 12
+const CITY_MAX_LIMIT = 50
 const SORTS: SearchSort[] = ['termurah', 'termahal', 'rating']
 
 const saveKosSchema = z.object({
@@ -53,12 +58,7 @@ export const search = factory.createHandlers(async (c) => {
     sort: SORTS.includes(sort) ? sort : ('terbaru' as const),
     viewerId: c.get('user')?.id ?? 0,
   }
-  const page = {
-    page: Math.max(1, queryInt(c, 'page', 1)),
-    limit: Math.min(MAX_PAGE_SIZE, Math.max(1, queryInt(c, 'limit', DEFAULT_PAGE_SIZE))),
-  }
-
-  return c.json(await propertyService.search(filters, page))
+  return c.json(await propertyService.search(filters, readPage(c, SEARCH_PAGE_SIZE, SEARCH_MAX_PAGE_SIZE)))
 })
 
 export const detail = factory.createHandlers(async (c) => {
@@ -66,11 +66,12 @@ export const detail = factory.createHandlers(async (c) => {
 })
 
 export const cities = factory.createHandlers(async (c) => {
-  return c.json(await propertyService.listCities())
+  const limit = Math.min(CITY_MAX_LIMIT, Math.max(1, queryInt(c, 'limit', CITY_LIMIT)))
+  return c.json(await propertyService.listCities({ search: queryString(c, 'q'), limit }))
 })
 
 export const listForOwner = factory.createHandlers(async (c) => {
-  return c.json(await propertyService.listForOwner(currentUser(c).id))
+  return c.json(await propertyService.listForOwner(currentUser(c).id, readPage(c, OWNER_PAGE_SIZE)))
 })
 
 export const save = factory.createHandlers(validateJson(saveKosSchema), async (c) => {
@@ -96,7 +97,7 @@ export const remove = factory.createHandlers(validateJson(idSchema), async (c) =
 })
 
 export const listForAdmin = factory.createHandlers(async (c) => {
-  return c.json(await propertyService.listForAdmin(queryString(c, 'q')))
+  return c.json(await propertyService.listForAdmin(queryString(c, 'q'), readPage(c, ADMIN_PAGE_SIZE)))
 })
 
 export const setStatusByAdmin = factory.createHandlers(validateJson(adminStatusSchema), async (c) => {

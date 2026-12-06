@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Box, Button, Container, InputAdornment, Paper, Stack, TextField } from '@mui/material'
+import { Box, Button, InputAdornment, Paper, Stack, TextField } from '@mui/material'
 import { post, useApi } from '../../api'
 import { useToast } from '../../components/Toast'
 import { PageTitle } from '../../components/Common'
@@ -12,7 +12,7 @@ export default function Settings() {
   useEffect(() => { if (data) setForm(data) }, [data])
   if (!form) {
     return (
-      <Container maxWidth="sm" sx={{ py: 4 }}>
+      <Box sx={{ maxWidth: 'sm' }}>
         <PageTitle title="Pengaturan" />
         <Paper variant="outlined" sx={{ p: 3 }}>
           <Stack spacing={2.5}>
@@ -20,7 +20,7 @@ export default function Settings() {
             <Block width={90} height={36} />
           </Stack>
         </Paper>
-      </Container>
+      </Box>
     )
   }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -40,7 +40,7 @@ export default function Settings() {
   }
 
   return (
-    <Container maxWidth="sm" sx={{ py: 4 }}>
+    <Box sx={{ maxWidth: 'sm' }}>
       <PageTitle title="Pengaturan" />
       <Paper variant="outlined" sx={{ p: 3 }}>
         <Stack component="form" spacing={2.5} onSubmit={save}>
@@ -50,6 +50,6 @@ export default function Settings() {
           <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }}>Simpan</Button>
         </Stack>
       </Paper>
-    </Container>
+    </Box>
   )
 }

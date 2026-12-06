@@ -1,25 +1,27 @@
 import { useState } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
-import { Alert, Autocomplete, Box, Button, Chip, Container, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material'
+import { Alert, Autocomplete, Box, Button, Chip, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material'
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined'
-import { formatDateTime, post, rupiah, shortRupiah, useApi } from '../../api'
+import { formatDateTime, post, rupiah, shortRupiah, useApi, usePagedApi } from '../../api'
+import { TablePaging } from '../../components/Paging'
 import { useAuth } from '../../auth'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, gridCols, PageTitle, StatCard, WithdrawalStatus } from '../../components/Common'
 import { digits, FormSection, MoneyField } from '../../components/FormParts'
-import { Block, StatGridSkeleton } from '../../components/Skeletons'
+import { Block, SkeletonRows, StatGridSkeleton } from '../../components/Skeletons'
 
-const BASE = '/owner/balance'
+const BASE = '/console/owner/balance'
+const HISTORY_PAGE_SIZE = 20
 const TABS = [['', 'Riwayat penarikan'], ['withdraw', 'Tarik saldo'], ['bank', 'Rekening bank']]
 const BANKS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'Danamon', 'BTN', 'OCBC', 'Bank Jago', 'SeaBank', 'Jenius / SMBC']
 
 export default function Balance() {
   const { pathname } = useLocation()
-  const { data, error, reload } = useApi('owner/withdrawals/list')
+  const { data, error, reload } = useApi('owner/withdrawals/balance')
   const tab = TABS.find(([t]) => t && pathname.startsWith(`${BASE}/${t}`))?.[0] ?? ''
 
   return (
-    <Container sx={{ py: 4 }}>
+    <Box>
       <PageTitle title="Saldo & Penarikan" subtitle="Pembayaran penyewa masuk ke saldomu dan dapat ditarik ke rekening bank." />
       <ErrorBox message={error} />
       {data ? (
@@ -34,12 +36,12 @@ export default function Balance() {
         {TABS.map(([t, label]) => <Tab key={t} value={t} label={label} component={RouterLink} to={t ? `${BASE}/${t}` : BASE} />)}
       </Tabs>
       {data ? <Outlet context={{ data, reload }} /> : <Block height={240} />}
-    </Container>
+    </Box>
   )
 }
 
 export function WithdrawHistory() {
-  const { data } = useOutletContext()
+  const { items, total, page, limit, setPage, loading } = usePagedApi('owner/withdrawals/list', {}, HISTORY_PAGE_SIZE)
   return (
     <TableContainer component={Paper} variant="outlined">
       <Table size="small">
@@ -53,7 +55,8 @@ export function WithdrawHistory() {
           </TableRow>
         </TableHead>
         <TableBody>
-          {data.items.map((w) => (
+          {loading && <SkeletonRows columns={5} />}
+          {!loading && items.map((w) => (
             <TableRow key={w.id}>
               <TableCell>{formatDateTime(w.createdAt)}</TableCell>
               <TableCell align="right">{rupiah(w.amount)}</TableCell>
@@ -62,7 +65,7 @@ export function WithdrawHistory() {
               <TableCell>{[w.transferRef && `Ref: ${w.transferRef}`, w.adminNote].filter(Boolean).join(' · ') || '-'}</TableCell>
             </TableRow>
           ))}
-          {!data.items.length && (
+          {!loading && !items.length && (
             <TableRow>
               <TableCell colSpan={5} align="center" sx={{ color: 'text.secondary', py: 5 }}>
                 Belum ada penarikan. <Button component={RouterLink} to={`${BASE}/withdraw`} size="small">Tarik saldo</Button>
@@ -71,6 +74,7 @@ export function WithdrawHistory() {
           )}
         </TableBody>
       </Table>
+      <TablePaging total={total} page={page} limit={limit} onChange={setPage} />
     </TableContainer>
   )
 }

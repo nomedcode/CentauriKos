@@ -1,12 +1,15 @@
 import { z } from 'zod'
 import { todayUtc } from '#/helpers/date.ts'
 import { factory } from '#/helpers/factory.ts'
+import { readPage } from '#/helpers/pagination.ts'
 import { queryInt, queryString } from '#/helpers/request.ts'
 import { optionalString, requiredInt, requiredString, validateJson } from '#/helpers/validation.ts'
 import { currentUser } from '#/middleware/require-role.ts'
 import { BOOKING_STATUSES } from './booking.constants.ts'
 import type { BookingStatus } from './booking.constants.ts'
 import { bookingService } from './booking.service.ts'
+
+const BOOKING_PAGE_SIZE = 20
 
 const createBookingSchema = z.object({
   roomTypeId: requiredInt('Tipe kamar', { min: 1 }),
@@ -37,7 +40,7 @@ export const list = factory.createHandlers(async (c) => {
     status: BOOKING_STATUSES.includes(status) ? status : null,
     kosId: kosId > 0 ? kosId : null,
     search: queryString(c, 'q'),
-  })
+  }, readPage(c, BOOKING_PAGE_SIZE))
   return c.json(bookings)
 })
 

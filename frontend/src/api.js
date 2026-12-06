@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 const TOKEN_KEY = 'token'
 
@@ -55,6 +56,96 @@ export function useApi(path, params) {
 
   useEffect(() => { reload() }, [reload])
   return { data, setData, loading, error, reload }
+}
+
+// Filters kept in the URL query (so they survive reload and back navigation). Changing one resets ?page.
+export function useUrlFilters() {
+  const [params, setParams] = useSearchParams()
+  const filters = Object.fromEntries(params)
+  delete filters.page
+  const setFilter = (name, value) => {
+    const next = { ...filters, [name]: value }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null)))
+  }
+  return [filters, setFilter]
+}
+
+// One page of a paged endpoint ({ items, total, page, pages }). The page number lives in ?page.
+export function usePagedApi(path, params = {}, limit = 20) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const page = Math.max(1, Number.parseInt(searchParams.get('page'), 10) || 1)
+  const { data, loading, error, reload } = useApi(path, { ...params, page, limit })
+
+  const setPage = useCallback((next) => {
+    setSearchParams((prev) => {
+      const query = new URLSearchParams(prev)
+      if (next > 1) query.set('page', next)
+      else query.delete('page')
+      return query
+    })
+  }, [setSearchParams])
+
+  // The last item of the last page was removed (or the URL points past the end): step back.
+  useEffect(() => {
+    if (data && data.pages > 0 && page > data.pages) setPage(data.pages)
+  }, [data, page, setPage])
+
+  return { items: data?.items, total: data?.total ?? 0, page, pages: data?.pages ?? 0, limit, setPage, loading, error, reload }
+}
+
+// Loads a paged endpoint page by page as the user scrolls (attach sentinelRef below the list).
+// Starts over from page 1 when the path or params change, or on reload().
+export function useInfiniteApi(path, params = {}, limit = 12) {
+  const key = JSON.stringify([path, params, limit])
+  const [cursor, setCursor] = useState({ key, page: 1, version: 0 })
+  const current = cursor.key === key ? cursor : { key, page: 1, version: 0 }
+  const [result, setResult] = useState({ key: null, version: -1, items: [], total: 0, pages: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const sentinelRef = useRef(null)
+  const fresh = result.key === key && result.version === current.version
+  const hasMore = fresh && current.page < result.pages
+
+  useEffect(() => {
+    let cancelled = false
+    const { page, version } = current
+    setLoading(true)
+    setError('')
+    api(path, { params: { ...params, page, limit } })
+      .then((d) => {
+        if (cancelled) return
+        setResult((prev) => ({ key, version, items: page === 1 ? d.items : [...prev.items, ...d.items], total: d.total, pages: d.pages }))
+      })
+      .catch((e) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoading(false))
+    return () => { cancelled = true }
+  }, [key, current.page, current.version])
+
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || loading || !hasMore) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setCursor({ ...current, page: current.page + 1 })
+    }, { rootMargin: '600px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [loading, hasMore, key, current.page, current.version])
+
+  const reload = () => setCursor({ key, page: 1, version: current.version + 1 })
+
+  return {
+    items: result.items,
+    total: result.total,
+    pages: result.pages,
+    page: current.page,
+    hasMore,
+    loading,
+    error,
+    // True until the first page of the current filters has arrived.
+    initialLoading: !fresh || (loading && current.page === 1),
+    sentinelRef,
+    reload,
+  }
 }
 
 export const percent = (n) => new Intl.NumberFormat('id-ID').format(n || 0) + '%'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, Icon, IconButton, Link, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Icon, IconButton, Link, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import { post, useApi } from '../../api'
@@ -30,7 +30,7 @@ export default function Facilities() {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Box sx={{ maxWidth: 'md' }}>
       <PageTitle title="Fasilitas" action={<Button variant="contained" onClick={() => setForm({ name: '', icon: 'check_circle' })}>Tambah Fasilitas</Button>} />
       <ErrorBox message={error} />
       {(
@@ -80,6 +80,6 @@ export default function Facilities() {
           <Button variant="contained" onClick={save}>Simpan</Button>
         </DialogActions>
       </Dialog>
-    </Container>
+    </Box>
   )
 }

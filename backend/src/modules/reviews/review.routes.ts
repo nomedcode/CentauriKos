@@ -5,4 +5,5 @@ import * as reviewController from './review.controller.ts'
 
 /** Mounted at /api/reviews */
 export const reviewRoutes = new Hono<AppEnv>()
+reviewRoutes.get('/list', ...reviewController.list)
 reviewRoutes.post('/create', requireRole('seeker'), ...reviewController.create)

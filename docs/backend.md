@@ -113,6 +113,7 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
   - mysql2 returns DATETIME columns as JS `Date` objects (typed as `Date` in row interfaces) and writes `Date` parameters as UTC. Responses therefore carry ISO strings like `"2026-12-06T09:55:35.000Z"`, and the frontend shows them in the visitor's time zone (`formatDate`/`formatDateTime` in `frontend/src/api.js`).
   - DATE columns (`start_date`, `end_date`) are plain `"YYYY-MM-DD"` calendar dates with no time zone. Do calendar math with `helpers/date.ts` (`todayUtc`, `addDays`, `addMonths`, `isValidDate`).
   - Never format times in a local zone on the server.
+- **Lists are always paged** (see [Pagination](#pagination)). Never return a whole table and never cap a list silently with a fixed `LIMIT`.
 - **Settings:** `settingsService.getSettings()` reads the table on every call (no cache across Lambda invocations). To add one, add its table key and default to `SETTING_COLUMNS` and the field to `Settings` in `settings.service.ts`.
 - **No module-level state** besides caches that are safe to lose (Lambda reuses or discards instances at any time).
 - Keep comments for the *why*. Prefer clear names over comments.
@@ -130,6 +131,7 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 | `idList(label)` | Array of positive integer ids, duplicates removed, missing → `[]`. "X tidak valid" |
 | `validateJson(schema)` | Hono middleware; first problem → 422. Use `c.req.valid('json')` in the handler |
 | `queryString(c, key)`, `queryInt(c, key, fallback)` (`helpers/request.ts`) | Lenient query-string readers |
+| `readPage(c, defaultLimit, maxLimit)`, `pageRequest(page, limit)`, `toPage(items, total, page)` (`helpers/pagination.ts`) | Read `?page`/`?limit` into `{ page, limit, offset }`; wrap a page as `{ items, total, page, pages }` |
 | `requireRole(...roles)`, `currentUser(c)` (`middleware/require-role.ts`) | Route guard (no roles = any signed-in user); the guarded user in a handler |
 | `c.get('user')` | Current user or `null` (set by `middleware/auth.ts` for every request) |
 | `createToken(user)`, `verifyToken(token)` (`helpers/token.ts`) | JWT (HS256, `JWT_SECRET`, `JWT_EXPIRES_DAYS`) |
@@ -141,6 +143,38 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 | `getStorage()`, `deleteUploadedFile(path)` (`storage/storage.ts`) | Storage driver; delete a `/uploads/...` file |
 | `isDemoMode()`, `isDokuConfigured()` (`config/features.ts`) | Feature flags |
 | `env` (`config/env.ts`) | Typed, validated environment variables |
+
+## Pagination
+
+Data grows, so every list endpoint returns one page:
+
+- **Request:** `?page=` (from 1) and `?limit=`. Invalid values fall back to the defaults; `limit` is clamped to the endpoint's maximum.
+- **Response:** `{ items, total, page, pages }`.
+
+The pattern, controller → service → repository:
+
+```ts
+// controller
+return c.json(await userService.listForAdmin(filters, readPage(c, USER_PAGE_SIZE)))
+
+// service
+const total = await userRepository.countForAdmin(filters)
+return toPage(await userRepository.listForAdmin(filters, page), total, page)
+
+// repository: one private WHERE builder shared by the count and the page query
+const { where, params } = adminUserWhere(filters)
+`... WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...params, page.limit, page.offset]
+```
+
+Add a unique column (`id`) to `ORDER BY` so rows don't repeat or vanish between pages.
+
+These lists stay unpaged because they are small, bounded reference data that forms need in full:
+
+- `facilities`
+- `regions?parent=` (one level of the region tree)
+- the rooms and photos of one kos (at most 15 photos)
+
+`properties/cities` is capped by `limit` (default 12, max 50) and searched with `q` instead of being paged.
 
 ## Authentication
 
@@ -182,13 +216,13 @@ Auth column: `public` = no login; `optional` = response varies when signed in; `
 | `auth/avatar` | POST | user | `{key}` from `uploads/presign` → user |
 | `uploads/presign` | POST | user | `{purpose, kosId?, contentType, size}` → `{key, url, fields}` |
 | `properties/search` | GET | optional | `q, city, type, facilities=1,2, minPrice, maxPrice, available=1, sort, page, limit (≤48)` → `{items, total, page, pages}` |
-| `properties/detail` | GET | optional | `?id=` kos with photos, facilities, rooms, reviews, owner |
-| `properties/cities` | GET | public | Cities with active kos |
-| `favorites/list` | GET | seeker | |
+| `properties/detail` | GET | optional | `?id=` kos with photos, facilities, rooms, owner, `rating`, `reviewCount` and the first 5 `reviews` |
+| `properties/cities` | GET | public | Cities with active kos, most kos first; `q` (name contains), `limit` (default 12, ≤50) |
+| `favorites/list` | GET | seeker | Paged (12) |
 | `favorites/toggle` | POST | seeker | `{kosId}` → `{isFavorite}` |
 | `bookings/quote` | GET | public | `?roomTypeId, months, startDate` → price breakdown |
 | `bookings/create` | POST | seeker | `{roomTypeId, months, startDate, note}` |
-| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kosId, q` |
+| `bookings/list` | GET | seeker, owner, admin | Scoped to the caller; `status, kosId, q`; paged (20) |
 | `bookings/detail` | GET | user | `?id=`; must be a party to the booking, or admin |
 | `bookings/approve` / `reject` | POST | owner | `{id}` / `{id, reason}` |
 | `bookings/cancel` | POST | seeker | `{id}`; only `pending` / `awaiting_payment` |
@@ -196,21 +230,23 @@ Auth column: `public` = no login; `optional` = response varies when signed in; `
 | `payments/reconcile` | POST | seeker, owner, admin | `{bookingId}`; re-check payment status |
 | `payments/demo-pay` | POST | seeker | Demo mode only |
 | `payments/doku-notify` | POST | public | DOKU callback |
+| `reviews/list` | GET | optional | `?kosId=` reviews of a visible kos, newest first; paged (5) |
 | `reviews/create` | POST | seeker | `{bookingId, rating, comment}`; paid booking only, one review each |
 | `owner/stats` | GET | owner | Dashboard numbers and balance |
-| `owner/properties/list` | GET | owner | |
+| `owner/properties/list` | GET | owner | Paged (12) |
 | `owner/properties/save` | POST | owner | Create/update kos; `{id?, name, type, regionCode, postalCode, address, description, rules, facilities[], status}` |
 | `owner/properties/delete` | POST | owner | `{id}` |
 | `owner/photos/upload` | POST | owner | `{kosId, key}` from `uploads/presign` |
 | `owner/photos/delete` / `reorder` | POST | owner | `{id}` / `{kosId, ids[]}` |
 | `owner/rooms/save` / `delete` | POST | owner | Room types |
 | `owner/bank` | POST | owner | Bank account → user |
-| `owner/withdrawals/list` | GET | owner | Balance + history + `minWithdrawal` |
+| `owner/withdrawals/balance` | GET | owner | `{ balance: {earned, withdrawn, pendingWithdrawal, balance}, minWithdrawal }` |
+| `owner/withdrawals/list` | GET | owner | Withdrawal history; paged (20) |
 | `owner/withdrawals/request` | POST | owner | `{amount}` |
 | `admin/stats` | GET | admin | |
-| `admin/users/list`, `toggle` | GET/POST | admin | |
-| `admin/properties/list`, `status` | GET/POST | admin | Suspend/activate kos |
-| `admin/withdrawals/list`, `process` | GET/POST | admin | `{id, action: 'paid' \| 'rejected', transferRef?, adminNote?}` |
+| `admin/users/list`, `toggle` | GET/POST | admin | List: `role, q`; paged (20) |
+| `admin/properties/list`, `status` | GET/POST | admin | List: `q`; paged (20). Suspend/activate kos |
+| `admin/withdrawals/list`, `process` | GET/POST | admin | List: `status`; paged (20). Process: `{id, action: 'paid' \| 'rejected', transferRef?, adminNote?}` |
 | `admin/facilities/save`, `delete` | POST | admin | |
 | `admin/settings/save` | POST | admin | Fee %, payment window, min withdrawal |
 

@@ -6,6 +6,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { KOS_TYPES, shortRupiah, useApi } from '../api'
 import KosCard from '../components/KosCard'
+import CityField from '../components/CityField'
 import heroImage from '../assets/hero.jpg'
 import { Block, KosCardSkeleton, Text } from '../components/Skeletons'
 
@@ -36,7 +37,7 @@ function Segment({ label, children, last }) {
   )
 }
 
-function SearchBar({ cities }) {
+function SearchBar() {
   const navigate = useNavigate()
   const [form, setForm] = useState({ q: '', city: '', type: '', maxPrice: '' })
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -48,10 +49,7 @@ function SearchBar({ cities }) {
         <InputBase fullWidth placeholder="Nama kos, alamat, atau daerah" value={form.q} onChange={set('q')} sx={{ fontSize: 14 }} />
       </Segment>
       <Segment label="Kota">
-        <TextField select value={form.city} onChange={set('city')} {...selectProps}>
-          <MenuItem value="">Semua kota</MenuItem>
-          {(cities || []).map((c) => <MenuItem key={c.city} value={c.city}>{c.city}</MenuItem>)}
-        </TextField>
+        <CityField value={form.city} onChange={(city) => setForm((prev) => ({ ...prev, city }))} bare />
       </Segment>
       <Segment label="Tipe">
         <TextField select value={form.type} onChange={set('type')} {...selectProps}>
@@ -158,7 +156,7 @@ function Cities({ cities }) {
             </Box>
           </Stack>
         ))}
-        {(cities || []).slice(0, 8).map((c) => (
+        {(cities || []).map((c) => (
           <ButtonBase key={c.city} component={RouterLink} to={toQuery({ city: c.city })} sx={{ justifyContent: 'flex-start', gap: 2, p: 1, borderRadius: 1, textAlign: 'left', '&:hover': { bgcolor: 'grey.100' } }}>
             <Box sx={{ width: 64, height: 64, borderRadius: 1, overflow: 'hidden', bgcolor: 'grey.200', flexShrink: 0, display: 'grid', placeItems: 'center', color: 'grey.600' }}>
               {c.cover ? <Box component="img" src={c.cover} alt={c.city} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon>location_city</Icon>}
@@ -175,7 +173,7 @@ function Cities({ cities }) {
 }
 
 export default function Home() {
-  const { data: cities } = useApi('properties/cities')
+  const { data: cities } = useApi('properties/cities', { limit: 8 })
   const { data: facilities } = useApi('facilities')
 
   return (
@@ -186,7 +184,7 @@ export default function Home() {
             <Typography component="h1" sx={{ color: '#fff', fontSize: { xs: 34, md: 56 }, fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em', maxWidth: 760, mx: 'auto', mb: 5, textAlign: 'center' }}>
               Temukan kos yang terasa seperti rumah.
             </Typography>
-            <SearchBar cities={cities} />
+            <SearchBar />
           </Container>
         </Box>
       </Box>

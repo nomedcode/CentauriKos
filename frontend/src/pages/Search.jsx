@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Badge, Box, Button, Checkbox, Chip, Drawer, FormControlLabel, MenuItem, Skeleton, Stack, TextField, Typography } from '@mui/material'
 import TuneIcon from '@mui/icons-material/Tune'
 import CheckIcon from '@mui/icons-material/Check'
-import { api, KOS_TYPES, useApi } from '../api'
+import { KOS_TYPES, useApi, useInfiniteApi } from '../api'
+import CityField from '../components/CityField'
 import KosCard from '../components/KosCard'
 import { Empty, ErrorBox, kosGrid } from '../components/Common'
 import { KosCardSkeleton, KosGridSkeleton } from '../components/Skeletons'
@@ -17,42 +18,9 @@ export default function Search() {
   const [params, setParams] = useSearchParams()
   const filters = Object.fromEntries(params)
   delete filters.page
-  const key = new URLSearchParams(filters).toString()
-  const { data: cities } = useApi('properties/cities')
   const { data: facilities } = useApi('facilities')
-  const [cursor, setCursor] = useState({ key, page: 1 })
-  const page = cursor.key === key ? cursor.page : 1
-  const [result, setResult] = useState({ key: null, items: [], total: 0, pages: 0 })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const sentinel = useRef(null)
-  const hasMore = result.key === key && page < result.pages
-
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setError('')
-    api('properties/search', { params: { ...Object.fromEntries(new URLSearchParams(key)), page, limit: PAGE_SIZE } })
-      .then((d) => {
-        if (cancelled) return
-        setResult((prev) => ({ key, items: page === 1 ? d.items : [...prev.items, ...d.items], total: d.total, pages: d.pages }))
-      })
-      .catch((e) => !cancelled && setError(e.message))
-      .finally(() => !cancelled && setLoading(false))
-    return () => { cancelled = true }
-  }, [key, page])
-
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || loading || !hasMore) return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setCursor({ key, page: page + 1 })
-    }, { rootMargin: '600px' })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [loading, hasMore, key, page])
-
-  const fresh = result.key === key
+  const result = useInfiniteApi('properties/search', filters, PAGE_SIZE)
+  const fresh = !result.initialLoading
   const selected = (filters.facilities || '').split(',').filter(Boolean)
   const [mobileOpen, setMobileOpen] = useState(false)
   const activeCount = Object.keys(filters).filter((k) => !['sort', 'page'].includes(k)).length
@@ -76,10 +44,7 @@ export default function Search() {
         {Object.entries(SORTS).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
       </TextField>
       <TextField label="Kata kunci" defaultValue={filters.q || ''} key={filters.q || ''} onKeyDown={(e) => e.key === 'Enter' && set('q', e.target.value)} onBlur={(e) => e.target.value !== (filters.q || '') && set('q', e.target.value)} />
-      <TextField select label="Kota" value={filters.city || ''} onChange={(e) => set('city', e.target.value)}>
-        <MenuItem value="">Semua kota</MenuItem>
-        {(cities || []).map((c) => <MenuItem key={c.city} value={c.city}>{c.city}</MenuItem>)}
-      </TextField>
+      <CityField label="Kota" value={filters.city || ''} onChange={(city) => set('city', city)} />
       <TextField select label="Tipe kos" value={filters.type || ''} onChange={(e) => set('type', e.target.value)}>
         <MenuItem value="">Semua tipe</MenuItem>
         {Object.entries(KOS_TYPES).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
@@ -115,15 +80,15 @@ export default function Search() {
           <Button variant="outlined" startIcon={<Badge badgeContent={activeCount} color="primary"><TuneIcon /></Badge>} onClick={() => setMobileOpen(true)}>Filter</Button>
           <Typography color="text.secondary">{fresh ? `${result.total} kos ditemukan` : ''}</Typography>
         </Stack>
-        <ErrorBox message={error} />
-        {!fresh || (loading && page === 1) ? <KosGridSkeleton count={PAGE_SIZE} /> : result.items.length ? (
+        <ErrorBox message={result.error} />
+        {result.initialLoading ? <KosGridSkeleton count={PAGE_SIZE} /> : result.items.length ? (
           <>
             <Box sx={kosGrid}>
               {result.items.map((k) => <KosCard key={k.id} kos={k} />)}
-              {loading && Array.from({ length: Math.min(PAGE_SIZE, result.total - result.items.length) }, (_, i) => <KosCardSkeleton key={i} />)}
+              {result.loading && Array.from({ length: Math.min(PAGE_SIZE, result.total - result.items.length) }, (_, i) => <KosCardSkeleton key={i} />)}
             </Box>
-            <Box ref={sentinel} sx={{ display: 'flex', justifyContent: 'center', py: 3, color: 'text.secondary' }}>
-              {!loading && !hasMore && result.pages > 1 && <Typography variant="body2">Semua kos sudah ditampilkan</Typography>}
+            <Box ref={result.sentinelRef} sx={{ display: 'flex', justifyContent: 'center', py: 3, color: 'text.secondary' }}>
+              {!result.loading && !result.hasMore && result.pages > 1 && <Typography variant="body2">Semua kos sudah ditampilkan</Typography>}
             </Box>
           </>
         ) : <Empty icon="search_off" text="Tidak ada kos yang cocok dengan filter" />}

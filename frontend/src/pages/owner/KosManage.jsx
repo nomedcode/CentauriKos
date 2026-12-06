@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
-import { Alert, Box, Button, Chip, Container, FormControlLabel, IconButton, Paper, Stack, Switch, Tab, Tabs, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, FormControlLabel, IconButton, Paper, Stack, Switch, Tab, Tabs, Tooltip, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
@@ -27,12 +27,12 @@ export default function KosManage() {
   const { id } = useParams()
   const { pathname } = useLocation()
   const { data: kos, error, reload } = useApi('properties/detail', { id })
-  const base = `/owner/properties/${id}`
+  const base = `/console/owner/properties/${id}`
   const tab = TABS.find(([t]) => t && pathname.startsWith(`${base}/${t}`))?.[0] ?? ''
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Button component={RouterLink} to="/owner/properties" startIcon={<ArrowBackIcon />} color="inherit" sx={{ ml: -1, mb: 2 }}>Kos Saya</Button>
+    <Box sx={{ maxWidth: 'md' }}>
+      <Button component={RouterLink} to="/console/owner/properties" startIcon={<ArrowBackIcon />} color="inherit" sx={{ ml: -1, mb: 2 }}>Kos Saya</Button>
       <ErrorBox message={error} />
       <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
         {kos ? (
@@ -50,7 +50,7 @@ export default function KosManage() {
         {TABS.map(([t, label]) => <Tab key={t} value={t} label={label} component={RouterLink} to={t ? `${base}/${t}` : base} />)}
       </Tabs>
       {kos ? <Outlet context={{ kos, reload }} /> : <Block height={320} />}
-    </Container>
+    </Box>
   )
 }
 

@@ -1,5 +1,6 @@
 import { execute, query, queryNumber, queryOne, queryValue } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import type { BookingStatus } from './booking.constants.ts'
 import type { Booking, BookingDetail, BookingListFilters, NewBooking } from './booking.types.ts'
 
@@ -98,42 +99,61 @@ function toBookingDetail(row: BookingDetailRow): BookingDetail {
   }
 }
 
+/** WHERE clause of the booking list (uses the aliases b, k and s). */
+function bookingListWhere(filters: BookingListFilters): { whereSql: string; params: SqlValue[] } {
+  const where: string[] = []
+  const params: SqlValue[] = []
+
+  if (filters.seekerId) {
+    where.push('b.seeker_id = ?')
+    params.push(filters.seekerId)
+  }
+  if (filters.ownerId) {
+    where.push('k.owner_id = ?')
+    params.push(filters.ownerId)
+  }
+  if (filters.status) {
+    where.push('b.status = ?')
+    params.push(filters.status)
+  }
+  if (filters.kosId) {
+    where.push('b.kos_id = ?')
+    params.push(filters.kosId)
+  }
+  if (filters.search !== '') {
+    const term = `%${filters.search}%`
+    where.push('(b.code LIKE ? OR k.name LIKE ? OR s.name LIKE ?)')
+    params.push(term, term, term)
+  }
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+  return { whereSql, params }
+}
+
 export const bookingRepository = {
   async findDetailedById(id: number): Promise<BookingDetail | null> {
     const row = await queryOne<BookingDetailRow>(`${BOOKING_SELECT} WHERE b.id = ?`, [id])
     return row ? toBookingDetail(row) : null
   },
 
-  async list(filters: BookingListFilters): Promise<BookingDetail[]> {
-    const where: string[] = []
-    const params: SqlValue[] = []
+  async count(filters: BookingListFilters): Promise<number> {
+    const { whereSql, params } = bookingListWhere(filters)
+    return queryNumber(
+      `SELECT COUNT(*) FROM bookings b JOIN kos k ON k.id = b.kos_id JOIN users s ON s.id = b.seeker_id ${whereSql}`,
+      params,
+    )
+  },
 
-    if (filters.seekerId) {
-      where.push('b.seeker_id = ?')
-      params.push(filters.seekerId)
-    }
-    if (filters.ownerId) {
-      where.push('k.owner_id = ?')
-      params.push(filters.ownerId)
-    }
-    if (filters.status) {
-      where.push('b.status = ?')
-      params.push(filters.status)
-    }
-    if (filters.kosId) {
-      where.push('b.kos_id = ?')
-      params.push(filters.kosId)
-    }
-    if (filters.search !== '') {
-      const term = `%${filters.search}%`
-      where.push('(b.code LIKE ? OR k.name LIKE ? OR s.name LIKE ?)')
-      params.push(term, term, term)
-    }
-
-    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
-    const rows = await query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY b.created_at DESC LIMIT 200`, params)
+  async list(filters: BookingListFilters, page: PageRequest): Promise<BookingDetail[]> {
+    const { whereSql, params } = bookingListWhere(filters)
+    const rows = await query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY b.created_at DESC, b.id DESC LIMIT ? OFFSET ?`, [
+      ...params,
+      page.limit,
+      page.offset,
+    ])
     return rows.map(toBookingDetail)
   },
+
 
   /** Locks a booking row until the current transaction ends. */
   async lockById(id: number): Promise<Booking | null> {

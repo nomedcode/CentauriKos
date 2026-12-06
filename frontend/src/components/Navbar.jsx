@@ -18,7 +18,7 @@ const SEARCH = {
     ['/search?type=campur', 'Kos campur', 'groups'],
     '-',
     ['/search?available=1', 'Masih ada kamar', 'event_available'],
-    ['/search?max_price=1000000&sort=termurah', 'Di bawah Rp1 jt', 'savings'],
+    ['/search?maxPrice=1000000&sort=termurah', 'Di bawah Rp1 jt', 'savings'],
     ['/search?sort=rating', 'Rating tertinggi', 'star_outline'],
   ],
 }
@@ -42,19 +42,9 @@ function navFor(role, cities, openAuth) {
       HELP,
     ],
     seeker: [SEARCH, city, ['/favorites', 'Favorit', 'favorite_border'], ['/bookings', 'Booking Saya', 'receipt_long'], HELP],
-    owner: [
-      ['/owner', 'Dashboard', 'dashboard'],
-      { label: 'Kos Saya', items: [['/owner/properties', 'Semua kos saya', 'apartment'], ['/owner/properties/new', 'Tambah kos baru', 'add_home']] },
-      ['/owner/bookings', 'Booking Masuk', 'event_note'],
-      ['/owner/balance', 'Saldo', 'account_balance_wallet'],
-      HELP,
-    ],
-    admin: [
-      ['/admin', 'Dashboard', 'dashboard'],
-      { label: 'Kelola', items: [['/admin/users', 'Pengguna', 'group'], ['/admin/properties', 'Kos', 'apartment'], ['/admin/facilities', 'Fasilitas', 'category']] },
-      { label: 'Keuangan', items: [['/admin/transactions', 'Transaksi', 'receipt_long'], ['/admin/withdrawals', 'Penarikan', 'payments']] },
-      ['/admin/settings', 'Pengaturan', 'settings'],
-    ],
+    // Owners and admins work in their panel (sidebar); on public pages they get a link back to it.
+    owner: [SEARCH, city, ['/console/owner', 'Dashboard', 'dashboard'], HELP],
+    admin: [SEARCH, city, ['/console/admin', 'Dashboard', 'dashboard'], HELP],
   }[role]
 }
 
@@ -103,7 +93,7 @@ export default function Navbar() {
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 40 })
   const home = pathname === '/'
   const overlay = home && !scrolled
-  const { data: cities } = useApi('properties/cities')
+  const { data: cities } = useApi('properties/cities', { limit: 12 })
   const [anchor, setAnchor] = useState(null)
   const [drawer, setDrawer] = useState(false)
   const nav = navFor(user?.role || 'guest', cities, openAuth)
@@ -135,7 +125,7 @@ export default function Navbar() {
           </Box>
           <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 2.5, flex: 1 }}>
             {nav.map((n) => Array.isArray(n)
-              ? <Button key={n[0]} size="small" component={NavLink} to={n[0]} end={n[0] === '/owner' || n[0] === '/admin'} color="inherit" disableRipple sx={navSx}>{n[1]}</Button>
+              ? <Button key={n[0]} size="small" component={NavLink} to={n[0]} end={n[0] === '/console/owner' || n[0] === '/console/admin'} color="inherit" disableRipple sx={navSx}>{n[1]}</Button>
               : <NavMenu key={n.label} label={n.label} items={n.items} active={n.items.some((it) => typeof it[0] === 'string' && (pathname === it[0] || pathname.startsWith(it[0] + '/')))} />)}
           </Box>
           <Box sx={{ flex: { xs: 1, md: 0 } }} />

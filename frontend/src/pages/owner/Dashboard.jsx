@@ -1,5 +1,5 @@
 import { Link as RouterLink } from 'react-router-dom'
-import { Box, Button, Container, Paper, Stack, Typography } from '@mui/material'
+import { Box, Button, Paper, Stack, Typography } from '@mui/material'
 import { rupiah, useApi } from '../../api'
 import { useAuth } from '../../auth'
 import { ErrorBox, gridCols, PageTitle, StatCard } from '../../components/Common'
@@ -9,8 +9,8 @@ export default function OwnerDashboard() {
   const { user } = useAuth()
   const { data, loading, error } = useApi('owner/stats')
   return (
-    <Container sx={{ py: 4 }}>
-      <PageTitle title={`Halo, ${user.name}`} subtitle="Ringkasan usaha kos Anda" action={<Button variant="contained" component={RouterLink} to="/owner/properties/new">Tambah Kos</Button>} />
+    <Box>
+      <PageTitle title={`Halo, ${user.name}`} subtitle="Ringkasan usaha kos Anda" action={<Button variant="contained" component={RouterLink} to="/console/owner/properties/new">Tambah Kos</Button>} />
       <ErrorBox message={error} />
       {loading && <StatGridSkeleton count={6} cols={[1, 2, 3]} />}
       {data && (
@@ -27,12 +27,12 @@ export default function OwnerDashboard() {
             <Paper variant="outlined" sx={{ p: 2.5, mt: 3 }}>
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
                 <Typography>Ada {data.pendingBookings} pengajuan sewa yang menunggu persetujuan Anda.</Typography>
-                <Button component={RouterLink} to="/owner/bookings?status=pending">Lihat</Button>
+                <Button component={RouterLink} to="/console/owner/bookings?status=pending">Lihat</Button>
               </Stack>
             </Paper>
           )}
         </>
       )}
-    </Container>
+    </Box>
   )
 }

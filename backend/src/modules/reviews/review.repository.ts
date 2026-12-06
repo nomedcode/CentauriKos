@@ -1,4 +1,5 @@
 import { execute, query, queryOne, queryValue } from '#/db/query.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 
 export interface Review {
   id: number
@@ -53,7 +54,20 @@ function toKosReview(row: KosReviewRow): KosReview {
 }
 
 export const reviewRepository = {
-  async findForKos(kosId: number): Promise<KosReview[]> {
+  /** Average rating (one decimal, null without reviews) and review count of a kos. */
+  async summaryForKos(kosId: number): Promise<{ rating: number | null; count: number }> {
+    const row = await queryOne<{ rating: string | null; count: number }>(
+      'SELECT ROUND(AVG(rating), 1) AS rating, COUNT(*) AS count FROM reviews WHERE kos_id = ?',
+      [kosId],
+    )
+    return {
+      rating: row?.rating === null || row?.rating === undefined ? null : Number(row.rating),
+      count: Number(row?.count ?? 0),
+    }
+  },
+
+  /** One page of a kos's reviews, newest first. */
+  async findForKos(kosId: number, page: PageRequest): Promise<KosReview[]> {
     const rows = await query<KosReviewRow>(
       `SELECT rv.id, rv.rating, rv.comment, rv.created_at, u.name AS seeker_name, u.avatar AS seeker_avatar, r.name AS room_name
        FROM reviews rv
@@ -61,8 +75,9 @@ export const reviewRepository = {
        JOIN bookings b ON b.id = rv.booking_id
        JOIN room_types r ON r.id = b.room_type_id
        WHERE rv.kos_id = ?
-       ORDER BY rv.created_at DESC`,
-      [kosId],
+       ORDER BY rv.created_at DESC, rv.id DESC
+       LIMIT ? OFFSET ?`,
+      [kosId, page.limit, page.offset],
     )
     return rows.map(toKosReview)
   },

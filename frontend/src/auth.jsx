@@ -39,7 +39,7 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => useContext(AuthContext)
 
-export const homeFor = (user) => ({ owner: '/owner', admin: '/admin' })[user?.role] || '/'
+export const homeFor = (user) => ({ owner: '/console/owner', admin: '/console/admin' })[user?.role] || '/'
 
 export function RequireRole({ roles, children }) {
   const { user, openAuth } = useAuth()

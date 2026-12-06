@@ -130,6 +130,58 @@ function KosDetailSkeleton() {
   )
 }
 
+// The kos page brings the first REVIEW_PAGE_SIZE reviews; more load on request from reviews/list.
+const REVIEW_PAGE_SIZE = 5
+
+function Reviews({ kos }) {
+  const [more, setMore] = useState([])
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const toast = useToast()
+  const reviews = [...kos.reviews, ...more]
+  const hasMore = reviews.length < kos.reviewCount
+
+  const loadMore = async () => {
+    setLoading(true)
+    try {
+      const next = await api('reviews/list', { params: { kosId: kos.id, page: page + 1, limit: REVIEW_PAGE_SIZE } })
+      setMore((prev) => [...prev, ...next.items])
+      setPage(page + 1)
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+    setLoading(false)
+  }
+
+  return (
+    <Paper variant="outlined" sx={{ p: 3 }}>
+      <Typography variant="h6" sx={{ mb: 2 }}>Ulasan ({kos.reviewCount})</Typography>
+      {reviews.length ? (
+        <Stack spacing={2} divider={<Divider />}>
+          {reviews.map((r) => (
+            <Box key={r.id}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                <UserAvatar name={r.seekerName} src={r.seekerAvatar} size={32} />
+                <Box>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>{r.seekerName}</Typography>
+                  <Typography variant="caption" color="text.secondary">{r.roomName} · {formatDate(r.createdAt)}</Typography>
+                </Box>
+              </Stack>
+              <Rating value={r.rating} readOnly size="small" sx={{ mt: 1 }} />
+              {r.comment && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{r.comment}</Typography>}
+            </Box>
+          ))}
+        </Stack>
+      ) : <Typography color="text.secondary">Belum ada ulasan</Typography>}
+      {hasMore && (
+        <Button onClick={loadMore} disabled={loading} sx={{ mt: 2 }}>
+          {loading ? 'Memuat...' : `Lihat ulasan lainnya (${kos.reviewCount - reviews.length})`}
+        </Button>
+      )}
+    </Paper>
+  )
+}
+
 export default function KosDetail() {
   const { id } = useParams()
   const { user, openAuth } = useAuth()
@@ -214,26 +266,7 @@ export default function KosDetail() {
             </Paper>
           )}
 
-          <Paper variant="outlined" sx={{ p: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>Ulasan ({kos.reviewCount})</Typography>
-            {kos.reviews.length ? (
-              <Stack spacing={2} divider={<Divider />}>
-                {kos.reviews.map((r) => (
-                  <Box key={r.id}>
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <UserAvatar name={r.seekerName} src={r.seekerAvatar} size={32} />
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{r.seekerName}</Typography>
-                        <Typography variant="caption" color="text.secondary">{r.roomName} · {formatDate(r.createdAt)}</Typography>
-                      </Box>
-                    </Stack>
-                    <Rating value={r.rating} readOnly size="small" sx={{ mt: 1 }} />
-                    {r.comment && <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{r.comment}</Typography>}
-                  </Box>
-                ))}
-              </Stack>
-            ) : <Typography color="text.secondary">Belum ada ulasan</Typography>}
-          </Paper>
+          <Reviews key={kos.id} kos={kos} />
         </Stack>
 
         <Stack spacing={2} sx={{ position: { md: 'sticky' }, top: { md: 72 } }}>

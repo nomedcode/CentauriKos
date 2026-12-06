@@ -1,6 +1,8 @@
 import { transaction } from '#/db/query.ts'
 import { addDays, addMonths, compactDate, isValidDate, todayUtc } from '#/helpers/date.ts'
 import { fail } from '#/helpers/http-error.ts'
+import { toPage } from '#/helpers/pagination.ts'
+import type { Paged, PageRequest } from '#/helpers/pagination.ts'
 import { randomHex } from '#/helpers/random.ts'
 import { formatPayment } from '#/modules/payments/payment.presenter.ts'
 import { paymentRepository } from '#/modules/payments/payment.repository.ts'
@@ -55,14 +57,16 @@ async function findFormattedForUser(bookingId: number, user: User): Promise<Form
 }
 
 /** Bookings visible to the user: their own (seeker), their kos' (owner), or all (admin). */
-async function list(user: User, input: ListBookingsInput): Promise<FormattedBooking[]> {
+async function list(user: User, input: ListBookingsInput, page: PageRequest): Promise<Paged<FormattedBooking>> {
   await expireOverdueBookings()
-  const rows = await bookingRepository.list({
+  const filters = {
     seekerId: user.role === 'seeker' ? user.id : null,
     ownerId: user.role === 'owner' ? user.id : null,
     ...input,
-  })
-  return rows.map(formatBooking)
+  }
+  const total = await bookingRepository.count(filters)
+  const rows = await bookingRepository.list(filters, page)
+  return toPage(rows.map(formatBooking), total, page)
 }
 
 async function getDetail(bookingId: number, user: User) {

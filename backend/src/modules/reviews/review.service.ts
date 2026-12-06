@@ -1,5 +1,8 @@
 import { fail } from '#/helpers/http-error.ts'
+import { toPage } from '#/helpers/pagination.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import { bookingService } from '#/modules/bookings/booking.service.ts'
+import { propertyService } from '#/modules/properties/property.service.ts'
 import type { User } from '#/modules/users/user.types.ts'
 import { reviewRepository } from './review.repository.ts'
 
@@ -29,6 +32,14 @@ async function create(seeker: User, input: CreateReviewInput) {
   return reviewRepository.findForBooking(input.bookingId)
 }
 
+/** One page of reviews of a kos the viewer may see. */
+async function listForKos(kosId: number, viewer: User | null, page: PageRequest) {
+  await propertyService.findVisible(kosId, viewer)
+  const { count } = await reviewRepository.summaryForKos(kosId)
+  return toPage(await reviewRepository.findForKos(kosId, page), count, page)
+}
+
 export const reviewService = {
   create,
+  listForKos,
 }

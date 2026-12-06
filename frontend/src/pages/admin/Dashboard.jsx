@@ -1,4 +1,4 @@
-import { Box, Container } from '@mui/material'
+import { Box } from '@mui/material'
 import { rupiah, useApi } from '../../api'
 import { ErrorBox, gridCols, PageTitle, StatCard } from '../../components/Common'
 import { StatGridSkeleton } from '../../components/Skeletons'
@@ -6,7 +6,7 @@ import { StatGridSkeleton } from '../../components/Skeletons'
 export default function AdminDashboard() {
   const { data, loading, error } = useApi('admin/stats')
   return (
-    <Container sx={{ py: 4 }}>
+    <Box>
       <PageTitle title="Dashboard Admin" />
       <ErrorBox message={error} />
       {loading && <StatGridSkeleton count={8} cols={[1, 2, 4]} />}
@@ -22,6 +22,6 @@ export default function AdminDashboard() {
           <StatCard icon="account_balance" label="Nominal penarikan menunggu" value={rupiah(data.pendingWithdrawalAmount)} />
         </Box>
       )}
-    </Container>
+    </Box>
   )
 }

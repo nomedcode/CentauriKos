@@ -1,5 +1,6 @@
 import { execute, query, queryNumber } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 
 export type WithdrawalStatus = 'requested' | 'paid' | 'rejected'
 
@@ -74,27 +75,39 @@ function toAdminWithdrawal(row: AdminWithdrawalRow): AdminWithdrawal {
   }
 }
 
+/** WHERE clause of the admin withdrawal list (alias w). */
+function adminWithdrawalWhere(status: WithdrawalStatus | null): { where: string; params: SqlValue[] } {
+  return status ? { where: 'WHERE w.status = ?', params: [status] } : { where: '', params: [] }
+}
+
 export const withdrawalRepository = {
-  async findForOwner(ownerId: number): Promise<Withdrawal[]> {
-    const rows = await query<WithdrawalRow>('SELECT * FROM withdrawals WHERE owner_id = ? ORDER BY created_at DESC', [ownerId])
+  async countForOwner(ownerId: number): Promise<number> {
+    return queryNumber('SELECT COUNT(*) FROM withdrawals WHERE owner_id = ?', [ownerId])
+  },
+
+  async findForOwner(ownerId: number, page: PageRequest): Promise<Withdrawal[]> {
+    const rows = await query<WithdrawalRow>(
+      'SELECT * FROM withdrawals WHERE owner_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+      [ownerId, page.limit, page.offset],
+    )
     return rows.map(toWithdrawal)
   },
 
-  async findAllForAdmin(status: WithdrawalStatus | null): Promise<AdminWithdrawal[]> {
-    const params: SqlValue[] = []
-    let where = ''
-    if (status) {
-      where = 'WHERE w.status = ?'
-      params.push(status)
-    }
+  async countForAdmin(status: WithdrawalStatus | null): Promise<number> {
+    const { where, params } = adminWithdrawalWhere(status)
+    return queryNumber(`SELECT COUNT(*) FROM withdrawals w ${where}`, params)
+  },
+
+  async findAllForAdmin(status: WithdrawalStatus | null, page: PageRequest): Promise<AdminWithdrawal[]> {
+    const { where, params } = adminWithdrawalWhere(status)
     const rows = await query<AdminWithdrawalRow>(
       `SELECT w.*, u.name AS owner_name, u.email AS owner_email
        FROM withdrawals w
        JOIN users u ON u.id = w.owner_id
        ${where}
-       ORDER BY w.created_at DESC
-       LIMIT 500`,
-      params,
+       ORDER BY w.created_at DESC, w.id DESC
+       LIMIT ? OFFSET ?`,
+      [...params, page.limit, page.offset],
     )
     return rows.map(toAdminWithdrawal)
   },

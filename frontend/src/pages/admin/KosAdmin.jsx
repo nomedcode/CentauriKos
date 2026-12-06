@@ -1,17 +1,19 @@
-import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
-import { Button, Chip, Container, Link, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
-import { formatDate, KOS_TYPES, post, useApi } from '../../api'
+import { Box, Button, Chip, Link, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField } from '@mui/material'
+import { formatDate, KOS_TYPES, post, usePagedApi, useUrlFilters } from '../../api'
+import { TablePaging } from '../../components/Paging'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, PageTitle } from '../../components/Common'
 import { SkeletonRows } from '../../components/Skeletons'
 
 const STATUS = { active: ['Aktif', 'success'], inactive: ['Nonaktif', 'default'], suspended: ['Ditangguhkan', 'error'] }
 
+const PAGE_SIZE = 20
+
 export default function KosAdmin() {
   const toast = useToast()
-  const [q, setQ] = useState('')
-  const { data, loading, error, reload } = useApi('admin/properties/list', { q })
+  const [filters, setFilter] = useUrlFilters()
+  const { items, total, page, limit, setPage, loading, error, reload } = usePagedApi('admin/properties/list', filters, PAGE_SIZE)
 
   const setStatus = async (k, status) => {
     try {
@@ -24,13 +26,13 @@ export default function KosAdmin() {
   }
 
   return (
-    <Container sx={{ py: 4 }}>
+    <Box>
       <PageTitle title="Kos" />
-      <TextField label="Cari nama kos, kota, atau pemilik" onKeyDown={(e) => e.key === 'Enter' && setQ(e.target.value)} sx={{ maxWidth: 360, mb: 2 }} />
+      <TextField label="Cari nama kos, kota, atau pemilik" defaultValue={filters.q || ''} onKeyDown={(e) => e.key === 'Enter' && setFilter('q', e.target.value)} sx={{ maxWidth: 360, mb: 2 }} />
       <ErrorBox message={error} />
       {(
         <TableContainer component={Paper} variant="outlined">
-          <Table size="small">
+          <Table size="small" sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
             <TableHead>
               <TableRow>
                 <TableCell>Nama</TableCell>
@@ -44,8 +46,8 @@ export default function KosAdmin() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {!data && <SkeletonRows columns={8} />}
-              {(data || []).map((k) => (
+              {!items && <SkeletonRows columns={8} />}
+              {(items || []).map((k) => (
                 <TableRow key={k.id}>
                   <TableCell><Link component={RouterLink} to={`/properties/${k.id}`}>{k.name}</Link></TableCell>
                   <TableCell>{KOS_TYPES[k.type]}</TableCell>
@@ -61,10 +63,12 @@ export default function KosAdmin() {
                   </TableCell>
                 </TableRow>
               ))}
+              {items && !items.length && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: 'text.secondary' }}>Tidak ada kos</TableCell></TableRow>}
             </TableBody>
           </Table>
+          <TablePaging total={total} page={page} limit={limit} onChange={setPage} />
         </TableContainer>
       )}
-    </Container>
+    </Box>
   )
 }

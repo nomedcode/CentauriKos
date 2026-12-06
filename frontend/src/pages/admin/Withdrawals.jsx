@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
-import { formatDateTime, post, rupiah, useApi, WITHDRAWAL_STATUS } from '../../api'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { formatDateTime, post, rupiah, usePagedApi, useUrlFilters, WITHDRAWAL_STATUS } from '../../api'
+import { TablePaging } from '../../components/Paging'
 import { useToast } from '../../components/Toast'
 import { ErrorBox, PageTitle, WithdrawalStatus } from '../../components/Common'
 import { SkeletonRows } from '../../components/Skeletons'
 
+const PAGE_SIZE = 20
+
 export default function Withdrawals() {
   const toast = useToast()
-  const [status, setStatus] = useState('requested')
-  const { data, loading, error, reload } = useApi('admin/withdrawals/list', { status })
+  const [filters, setFilter] = useUrlFilters()
+  // Requests waiting for a transfer are shown first; "all" lists every status.
+  const status = filters.status || 'requested'
+  const { items, total, page, limit, setPage, loading, error, reload } = usePagedApi('admin/withdrawals/list', { status }, PAGE_SIZE)
   const [dialog, setDialog] = useState(null)
   const [form, setForm] = useState({ transferRef: '', adminNote: '' })
 
@@ -29,16 +34,16 @@ export default function Withdrawals() {
   }
 
   return (
-    <Container sx={{ py: 4 }}>
+    <Box>
       <PageTitle title="Penarikan Saldo" subtitle="Transfer manual ke rekening pemilik, lalu tandai sebagai sudah ditransfer." />
-      <TextField select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ maxWidth: 220, mb: 2 }}>
-        <MenuItem value="">Semua</MenuItem>
+      <TextField select label="Status" value={status} onChange={(e) => setFilter('status', e.target.value === 'requested' ? '' : e.target.value)} sx={{ maxWidth: 220, mb: 2 }}>
+        <MenuItem value="all">Semua</MenuItem>
         {Object.entries(WITHDRAWAL_STATUS).map(([k, v]) => <MenuItem key={k} value={k}>{v.label}</MenuItem>)}
       </TextField>
       <ErrorBox message={error} />
       {(
         <TableContainer component={Paper} variant="outlined">
-          <Table size="small">
+          <Table size="small" sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
             <TableHead>
               <TableRow>
                 <TableCell>Tanggal</TableCell>
@@ -51,8 +56,8 @@ export default function Withdrawals() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {!data && <SkeletonRows columns={7} />}
-              {(data || []).map((w) => (
+              {!items && <SkeletonRows columns={7} />}
+              {(items || []).map((w) => (
                 <TableRow key={w.id}>
                   <TableCell>{formatDateTime(w.createdAt)}</TableCell>
                   <TableCell>{w.ownerName}<br /><small>{w.ownerEmail}</small></TableCell>
@@ -70,9 +75,10 @@ export default function Withdrawals() {
                   </TableCell>
                 </TableRow>
               ))}
-              {data && !data.length && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>Tidak ada data</TableCell></TableRow>}
+              {items && !items.length && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>Tidak ada data</TableCell></TableRow>}
             </TableBody>
           </Table>
+          <TablePaging total={total} page={page} limit={limit} onChange={setPage} />
         </TableContainer>
       )}
       <Dialog open={!!dialog} onClose={() => setDialog(null)} fullWidth maxWidth="xs">
@@ -89,6 +95,6 @@ export default function Withdrawals() {
           <Button variant="contained" color={dialog?.action === 'paid' ? 'primary' : 'error'} onClick={submit}>Simpan</Button>
         </DialogActions>
       </Dialog>
-    </Container>
+    </Box>
   )
 }

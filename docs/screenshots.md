@@ -69,67 +69,67 @@ The script signs in as each demo role and saves every page below. It logs out at
 
 ### Dashboard
 
-`/owner`
+`/console/owner`
 
 ![Dashboard](screenshots/owner-dashboard.png)
 
 ### My kos
 
-`/owner/properties`
+`/console/owner/properties`
 
 ![My kos](screenshots/owner-kos-list.png)
 
 ### New kos wizard, location step with region selectors
 
-`/owner/properties/new`
+`/console/owner/properties/new`
 
 ![New kos wizard, location step with region selectors](screenshots/owner-create-location.png)
 
 ### Kos overview tab with setup checklist
 
-`/owner/properties/:id`
+`/console/owner/properties/:id`
 
 ![Kos overview tab with setup checklist](screenshots/owner-kos-overview.png)
 
 ### Kos info tab (edit form with sticky save bar)
 
-`/owner/properties/:id/info`
+`/console/owner/properties/:id/info`
 
 ![Kos info tab (edit form with sticky save bar)](screenshots/owner-kos-info.png)
 
 ### Photos tab: drag and drop upload, reorder, cover
 
-`/owner/properties/:id/photos`
+`/console/owner/properties/:id/photos`
 
 ![Photos tab: drag and drop upload, reorder, cover](screenshots/owner-kos-photos.png)
 
 ### Room types tab
 
-`/owner/properties/:id/rooms`
+`/console/owner/properties/:id/rooms`
 
 ![Room types tab](screenshots/owner-kos-rooms.png)
 
 ### Room type form
 
-`/owner/properties/:id/rooms/new`
+`/console/owner/properties/:id/rooms/new`
 
 ![Room type form](screenshots/owner-room-form.png)
 
 ### Incoming bookings
 
-`/owner/bookings`
+`/console/owner/bookings`
 
 ![Incoming bookings](screenshots/owner-bookings.png)
 
 ### Balance and withdrawal history
 
-`/owner/balance`
+`/console/owner/balance`
 
 ![Balance and withdrawal history](screenshots/owner-balance.png)
 
 ### Withdraw form
 
-`/owner/balance/withdraw`
+`/console/owner/balance/withdraw`
 
 ![Withdraw form](screenshots/owner-withdraw.png)
 
@@ -137,36 +137,36 @@ The script signs in as each demo role and saves every page below. It logs out at
 
 ### Dashboard
 
-`/admin`
+`/console/admin`
 
 ![Dashboard](screenshots/admin-dashboard.png)
 
 ### Users
 
-`/admin/users`
+`/console/admin/users`
 
 ![Users](screenshots/admin-users.png)
 
 ### Kos moderation
 
-`/admin/properties`
+`/console/admin/properties`
 
 ![Kos moderation](screenshots/admin-properties.png)
 
 ### Transactions
 
-`/admin/transactions`
+`/console/admin/transactions`
 
 ![Transactions](screenshots/admin-transactions.png)
 
 ### Withdrawals to process
 
-`/admin/withdrawals`
+`/console/admin/withdrawals`
 
 ![Withdrawals to process](screenshots/admin-withdrawals.png)
 
 ### Settings: fee, payment window, minimum withdrawal
 
-`/admin/settings`
+`/console/admin/settings`
 
 ![Settings: fee, payment window, minimum withdrawal](screenshots/admin-settings.png)

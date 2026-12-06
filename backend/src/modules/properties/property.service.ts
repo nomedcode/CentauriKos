@@ -1,5 +1,7 @@
 import { transaction } from '#/db/query.ts'
 import { fail } from '#/helpers/http-error.ts'
+import { pageRequest, toPage } from '#/helpers/pagination.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import { deleteUploadedFile } from '#/storage/storage.ts'
 import { facilityRepository } from '#/modules/facilities/facility.repository.ts'
 import type { Facility } from '#/modules/facilities/facility.repository.ts'
@@ -12,16 +14,11 @@ import { roomService } from '#/modules/rooms/room.service.ts'
 import type { User } from '#/modules/users/user.types.ts'
 import { toSearchCard } from './property.presenter.ts'
 import { propertyRepository } from './property.repository.ts'
-import type { SearchFilters } from './property.repository.ts'
+import type { CityFilters, SearchFilters } from './property.repository.ts'
 import type { KosStatus, KosType } from './property.types.ts'
 
 const POSTAL_CODE_PATTERN = /^\d{5}$/
 const OWNER_STATUSES: KosStatus[] = ['active', 'inactive']
-
-export interface SearchPage {
-  page: number
-  limit: number
-}
 
 export interface SaveKosInput {
   id: number | null
@@ -36,9 +33,12 @@ export interface SaveKosInput {
   facilityIds: number[]
 }
 
-async function search(filters: SearchFilters, { page, limit }: SearchPage) {
+/** Reviews shown with the kos page; the rest load from `reviews/list`. */
+export const REVIEW_PAGE_SIZE = 5
+
+async function search(filters: SearchFilters, page: PageRequest) {
   const total = await propertyRepository.countSearch(filters)
-  const rows = await propertyRepository.search(filters, limit, (page - 1) * limit)
+  const rows = await propertyRepository.search(filters, page)
 
   const facilitiesByKos = new Map<number, Pick<Facility, 'name' | 'icon'>[]>()
   for (const facility of await facilityRepository.findForKosList(rows.map((row) => row.id))) {
@@ -47,12 +47,8 @@ async function search(filters: SearchFilters, { page, limit }: SearchPage) {
     facilitiesByKos.set(facility.kosId, list)
   }
 
-  return {
-    items: rows.map((row) => toSearchCard(row, facilitiesByKos.get(row.id) ?? [])),
-    total,
-    page,
-    pages: Math.ceil(total / limit),
-  }
+  const items = rows.map((row) => toSearchCard(row, facilitiesByKos.get(row.id) ?? []))
+  return toPage(items, total, page)
 }
 
 /**
@@ -60,13 +56,7 @@ async function search(filters: SearchFilters, { page, limit }: SearchPage) {
  * are only visible to their owner and admins.
  */
 async function getDetail(id: number, viewer: User | null) {
-  const kos = await propertyRepository.findWithOwner(id)
-  const isOwner = kos !== null && viewer !== null && kos.ownerId === viewer.id
-  const isAdmin = viewer?.role === 'admin'
-  const isPublic = kos !== null && kos.status === 'active' && Boolean(kos.ownerActive)
-  if (!kos || (!isOwner && !isAdmin && !isPublic)) {
-    fail('Kos tidak ditemukan', 404)
-  }
+  const kos = await findVisible(id, viewer)
 
   const rooms = []
   for (const room of await roomRepository.findForKos(id)) {
@@ -81,8 +71,7 @@ async function getDetail(id: number, viewer: User | null) {
     })
   }
 
-  const reviews = await reviewRepository.findForKos(id)
-  const ratingSum = reviews.reduce((sum, review) => sum + review.rating, 0)
+  const reviewSummary = await reviewRepository.summaryForKos(id)
 
   return {
     id: kos.id,
@@ -105,15 +94,30 @@ async function getDetail(id: number, viewer: User | null) {
     photos: await photoRepository.findForKos(id),
     facilities: await facilityRepository.findForKos(id),
     rooms,
-    reviews,
-    rating: reviews.length > 0 ? Math.round((ratingSum / reviews.length) * 10) / 10 : null,
-    reviewCount: reviews.length,
+    reviews: await reviewRepository.findForKos(id, pageRequest(1, REVIEW_PAGE_SIZE)),
+    rating: reviewSummary.rating,
+    reviewCount: reviewSummary.count,
     isFavorite: viewer ? await favoriteRepository.exists(viewer.id, id) : false,
   }
 }
 
-async function listCities() {
-  const cities = await propertyRepository.findCities()
+/**
+ * Loads a kos the viewer may see, or stops with 404. Hidden kos (inactive, suspended,
+ * owner deactivated) are only visible to their owner and admins.
+ */
+async function findVisible(id: number, viewer: User | null) {
+  const kos = await propertyRepository.findWithOwner(id)
+  const isOwner = kos !== null && viewer !== null && kos.ownerId === viewer.id
+  const isAdmin = viewer?.role === 'admin'
+  const isPublic = kos !== null && kos.status === 'active' && Boolean(kos.ownerActive)
+  if (!kos || (!isOwner && !isAdmin && !isPublic)) {
+    fail('Kos tidak ditemukan', 404)
+  }
+  return kos
+}
+
+async function listCities(filters: CityFilters) {
+  const cities = await propertyRepository.findCities(filters)
   return cities.map((city) => ({
     city: city.city,
     count: Number(city.count),
@@ -122,9 +126,16 @@ async function listCities() {
   }))
 }
 
-async function listForOwner(ownerId: number) {
-  const items = await propertyRepository.findAllForOwner(ownerId)
-  return items.map((item) => ({ ...item, minPrice: Number(item.minPrice ?? 0) }))
+async function listForOwner(ownerId: number, page: PageRequest) {
+  const total = await propertyRepository.countForOwner(ownerId)
+  const rows = await propertyRepository.findAllForOwner(ownerId, page)
+  const items = rows.map((item) => ({ ...item, minPrice: Number(item.minPrice ?? 0) }))
+  return toPage(items, total, page)
+}
+
+async function listForAdmin(search: string, page: PageRequest) {
+  const total = await propertyRepository.countForAdmin(search)
+  return toPage(await propertyRepository.findAllForAdmin(search, page), total, page)
 }
 
 /** Creates (when `input.id` is null) or updates an owner's kos. Returns the kos id. */
@@ -200,10 +211,11 @@ async function setStatusByAdmin(kosId: number, status: string): Promise<void> {
 export const propertyService = {
   search,
   getDetail,
+  findVisible,
   listCities,
   listForOwner,
   save,
   remove,
-  listForAdmin: (search: string) => propertyRepository.findAllForAdmin(search),
+  listForAdmin,
   setStatusByAdmin,
 }

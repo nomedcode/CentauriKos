@@ -193,7 +193,7 @@ function ChipGroup({ label, options, value, onChange }) {
 function SeekerWelcome({ user, onFinish }) {
   const [cities, setCities] = useState([])
   const [pref, setPref] = useState({ city: '', type: '', maxPrice: '' })
-  useEffect(() => { api('properties/cities').then(setCities).catch(() => {}) }, [])
+  useEffect(() => { api('properties/cities', { params: { limit: 8 } }).then(setCities).catch(() => {}) }, [])
   const query = new URLSearchParams(Object.entries(pref).filter(([, v]) => v)).toString()
 
   return (
@@ -233,8 +233,8 @@ function OwnerWelcome({ user, onFinish }) {
         ))}
       </Stack>
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', mt: 4 }}>
-        <Button color="inherit" onClick={() => onFinish('/owner')}>Ke dashboard</Button>
-        <Button variant="contained" onClick={() => onFinish('/owner/properties/new')}>Tambah kos pertama</Button>
+        <Button color="inherit" onClick={() => onFinish('/console/owner')}>Ke dashboard</Button>
+        <Button variant="contained" onClick={() => onFinish('/console/owner/properties/new')}>Tambah kos pertama</Button>
       </Stack>
     </>
   )

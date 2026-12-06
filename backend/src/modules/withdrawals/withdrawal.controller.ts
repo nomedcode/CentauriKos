@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { factory } from '#/helpers/factory.ts'
+import { readPage } from '#/helpers/pagination.ts'
 import { queryString } from '#/helpers/request.ts'
 import { optionalString, requiredInt, requiredString, validateJson } from '#/helpers/validation.ts'
 import { currentUser } from '#/middleware/require-role.ts'
@@ -7,6 +8,7 @@ import type { WithdrawalStatus } from './withdrawal.repository.ts'
 import { withdrawalService } from './withdrawal.service.ts'
 
 const WITHDRAWAL_STATUSES: WithdrawalStatus[] = ['requested', 'paid', 'rejected']
+const WITHDRAWAL_PAGE_SIZE = 20
 
 const requestSchema = z.object({
   amount: requiredInt('Nominal', { min: 1 }),
@@ -19,8 +21,12 @@ const processSchema = z.object({
   adminNote: optionalString('Catatan', 500),
 })
 
-export const ownerOverview = factory.createHandlers(async (c) => {
-  return c.json(await withdrawalService.getOwnerOverview(currentUser(c).id))
+export const ownerBalance = factory.createHandlers(async (c) => {
+  return c.json(await withdrawalService.getOwnerBalance(currentUser(c).id))
+})
+
+export const listForOwner = factory.createHandlers(async (c) => {
+  return c.json(await withdrawalService.listForOwner(currentUser(c).id, readPage(c, WITHDRAWAL_PAGE_SIZE)))
 })
 
 export const request = factory.createHandlers(validateJson(requestSchema), async (c) => {
@@ -30,7 +36,8 @@ export const request = factory.createHandlers(validateJson(requestSchema), async
 
 export const listForAdmin = factory.createHandlers(async (c) => {
   const status = queryString(c, 'status') as WithdrawalStatus
-  return c.json(await withdrawalService.listForAdmin(WITHDRAWAL_STATUSES.includes(status) ? status : null))
+  const page = readPage(c, WITHDRAWAL_PAGE_SIZE)
+  return c.json(await withdrawalService.listForAdmin(WITHDRAWAL_STATUSES.includes(status) ? status : null, page))
 })
 
 export const process = factory.createHandlers(validateJson(processSchema), async (c) => {

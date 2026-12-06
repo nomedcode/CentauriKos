@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
-import { Box, Button, Container, Paper, Stack, Step, StepLabel, Stepper, Typography } from '@mui/material'
+import { Box, Button, Paper, Stack, Step, StepLabel, Stepper, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { post } from '../../api'
 import { useToast } from '../../components/Toast'
@@ -49,7 +49,7 @@ export default function KosCreate() {
     try {
       const res = await post('owner/properties/save', form)
       toast('Kos berhasil dibuat. Sekarang tambahkan foto.')
-      navigate(`/owner/properties/${res.id}/photos`, { replace: true })
+      navigate(`/console/owner/properties/${res.id}/photos`, { replace: true })
     } catch (err) {
       toast(err.message, 'error')
       setSaving(false)
@@ -57,8 +57,8 @@ export default function KosCreate() {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Button component={RouterLink} to="/owner/properties" startIcon={<ArrowBackIcon />} color="inherit" sx={{ ml: -1, mb: 2 }}>Kos Saya</Button>
+    <Box sx={{ maxWidth: 'md' }}>
+      <Button component={RouterLink} to="/console/owner/properties" startIcon={<ArrowBackIcon />} color="inherit" sx={{ ml: -1, mb: 2 }}>Kos Saya</Button>
       <Typography variant="h5" sx={{ fontWeight: 700 }}>Tambah kos baru</Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>Empat langkah singkat. Foto dan tipe kamar ditambahkan setelahnya.</Typography>
       <Stepper activeStep={step} alternativeLabel sx={{ mb: 3 }}>
@@ -78,6 +78,6 @@ export default function KosCreate() {
           </Box>
         </Stack>
       </Paper>
-    </Container>
+    </Box>
   )
 }

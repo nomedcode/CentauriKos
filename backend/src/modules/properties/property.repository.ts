@@ -1,9 +1,15 @@
 import { execute, query, queryOne, queryValue } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
+import type { PageRequest } from '#/helpers/pagination.ts'
 import { OCCUPYING_STATUSES_SQL } from '#/modules/bookings/booking.constants.ts'
 import type { Kos, KosFields, KosStatus, KosType } from './property.types.ts'
 
 export type SearchSort = 'termurah' | 'termahal' | 'rating' | 'terbaru'
+
+export interface CityFilters {
+  search: string
+  limit: number
+}
 
 export interface SearchFilters {
   search: string
@@ -331,15 +337,28 @@ function buildSearchQuery(filters: SearchFilters): { sql: string; params: SqlVal
   return { sql, params: [filters.viewerId, ...whereParams, ...havingParams] }
 }
 
+/** WHERE clause of the admin kos list: name, city or owner name. */
+function adminKosWhere(search: string): { where: string; params: SqlValue[] } {
+  if (search === '') {
+    return { where: '', params: [] }
+  }
+  const term = `%${search}%`
+  return { where: 'WHERE (k.name LIKE ? OR k.city LIKE ? OR u.name LIKE ?)', params: [term, term, term] }
+}
+
 export const propertyRepository = {
   async countSearch(filters: SearchFilters): Promise<number> {
     const { sql, params } = buildSearchQuery(filters)
     return Number(await queryValue(`SELECT COUNT(*) FROM (${sql}) t`, params))
   },
 
-  async search(filters: SearchFilters, limit: number, offset: number): Promise<KosSearchResult[]> {
+  async search(filters: SearchFilters, page: PageRequest): Promise<KosSearchResult[]> {
     const { sql, params } = buildSearchQuery(filters)
-    const rows = await query<SearchResultRow>(`${sql} ORDER BY ${SORT_SQL[filters.sort]} LIMIT ? OFFSET ?`, [...params, limit, offset])
+    const rows = await query<SearchResultRow>(`${sql} ORDER BY ${SORT_SQL[filters.sort]} LIMIT ? OFFSET ?`, [
+      ...params,
+      page.limit,
+      page.offset,
+    ])
     return rows.map(toSearchResult)
   },
 
@@ -354,8 +373,16 @@ export const propertyRepository = {
     return row ? toKosWithOwner(row) : null
   },
 
-  /** Cities that have at least one listed kos, with the count and cheapest room. */
-  async findCities(): Promise<CitySummary[]> {
+  /** Cities that have at least one listed kos, with the count and cheapest room. Most kos first. */
+  async findCities(filters: CityFilters): Promise<CitySummary[]> {
+    const params: SqlValue[] = []
+    let search = ''
+    if (filters.search !== '') {
+      search = 'AND k.city LIKE ?'
+      params.push(`%${filters.search}%`)
+    }
+    params.push(filters.limit)
+
     const rows = await query<CitySummaryRow>(
       `SELECT k.city, COUNT(DISTINCT k.id) AS count, MIN(r.price_monthly) AS min_price,
          (SELECT p.path FROM kos_photos p JOIN kos k2 ON k2.id = p.kos_id
@@ -364,14 +391,25 @@ export const propertyRepository = {
        FROM kos k
        JOIN users u ON u.id = k.owner_id AND u.is_active = 1
        JOIN room_types r ON r.kos_id = k.id AND r.is_deleted = 0
-       WHERE k.status = 'active'
+       WHERE k.status = 'active' ${search}
        GROUP BY k.city
-       ORDER BY count DESC, k.city`,
+       ORDER BY count DESC, k.city
+       LIMIT ?`,
+      params,
     )
     return rows.map(toCitySummary)
   },
 
-  async findFavoritesOf(userId: number): Promise<FavoriteKos[]> {
+  async countFavoritesOf(userId: number): Promise<number> {
+    return Number(
+      await queryValue(
+        `SELECT COUNT(*) FROM favorites f JOIN kos k ON k.id = f.kos_id WHERE f.user_id = ? AND k.status = 'active'`,
+        [userId],
+      ),
+    )
+  },
+
+  async findFavoritesOf(userId: number, page: PageRequest): Promise<FavoriteKos[]> {
     const rows = await query<FavoriteKosRow>(
       `SELECT k.id, k.name, k.type, k.address, k.city, k.district, k.status,
          (SELECT MIN(r.price_monthly) FROM room_types r WHERE r.kos_id = k.id AND r.is_deleted = 0) AS min_price,
@@ -381,8 +419,9 @@ export const propertyRepository = {
        FROM favorites f
        JOIN kos k ON k.id = f.kos_id
        WHERE f.user_id = ? AND k.status = 'active'
-       ORDER BY f.created_at DESC`,
-      [userId],
+       ORDER BY f.created_at DESC, f.kos_id DESC
+       LIMIT ? OFFSET ?`,
+      [userId, page.limit, page.offset],
     )
     return rows.map(toFavoriteKos)
   },
@@ -401,7 +440,7 @@ export const propertyRepository = {
   },
 
   /** The owner's kos with cover, prices, unit counts and pending bookings. */
-  async findAllForOwner(ownerId: number): Promise<OwnerKosListItem[]> {
+  async findAllForOwner(ownerId: number, page: PageRequest): Promise<OwnerKosListItem[]> {
     const rows = await query<OwnerKosListRow>(
       `SELECT k.*,
          ${COVER_SUBQUERY} AS cover,
@@ -412,8 +451,9 @@ export const propertyRepository = {
          (SELECT COUNT(*) FROM bookings b WHERE b.kos_id = k.id AND b.status = 'pending') AS pending_bookings
        FROM kos k
        WHERE k.owner_id = ?
-       ORDER BY k.created_at DESC`,
-      [ownerId],
+       ORDER BY k.created_at DESC, k.id DESC
+       LIMIT ? OFFSET ?`,
+      [ownerId, page.limit, page.offset],
     )
     return rows.map(toOwnerKosListItem)
   },
@@ -473,22 +513,22 @@ export const propertyRepository = {
     return (await queryValue('SELECT id FROM bookings WHERE kos_id = ? LIMIT 1', [id])) !== null
   },
 
-  async findAllForAdmin(search: string): Promise<AdminKosListItem[]> {
-    const params: SqlValue[] = []
-    let where = ''
-    if (search !== '') {
-      where = 'WHERE k.name LIKE ? OR k.city LIKE ? OR u.name LIKE ?'
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`)
-    }
+  async countForAdmin(search: string): Promise<number> {
+    const { where, params } = adminKosWhere(search)
+    return Number(await queryValue(`SELECT COUNT(*) FROM kos k JOIN users u ON u.id = k.owner_id ${where}`, params))
+  },
+
+  async findAllForAdmin(search: string, page: PageRequest): Promise<AdminKosListItem[]> {
+    const { where, params } = adminKosWhere(search)
     const rows = await query<AdminKosListRow>(
       `SELECT k.id, k.name, k.type, k.city, k.status, k.created_at, u.name AS owner_name, u.email AS owner_email,
          (SELECT COUNT(*) FROM bookings b WHERE b.kos_id = k.id AND b.status = 'paid') AS paid_bookings
        FROM kos k
        JOIN users u ON u.id = k.owner_id
        ${where}
-       ORDER BY k.created_at DESC
-       LIMIT 500`,
-      params,
+       ORDER BY k.created_at DESC, k.id DESC
+       LIMIT ? OFFSET ?`,
+      [...params, page.limit, page.offset],
     )
     return rows.map(toAdminKosListItem)
   },

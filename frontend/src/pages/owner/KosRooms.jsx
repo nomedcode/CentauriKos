@@ -115,7 +115,7 @@ export function RoomForm() {
       })
       await reload()
       toast(room ? 'Tipe kamar diperbarui' : 'Tipe kamar ditambahkan')
-      navigate(`/owner/properties/${kos.id}/rooms`)
+      navigate(`/console/owner/properties/${kos.id}/rooms`)
     } catch (err) {
       toast(err.message, 'error')
       setSaving(false)
@@ -129,7 +129,7 @@ export function RoomForm() {
   return (
     <Stack component="form" spacing={3} onSubmit={save}>
       <Box>
-        <Button component={RouterLink} to={`/owner/properties/${kos.id}/rooms`} startIcon={<ArrowBackIcon />} color="inherit" sx={{ ml: -1 }}>Semua tipe kamar</Button>
+        <Button component={RouterLink} to={`/console/owner/properties/${kos.id}/rooms`} startIcon={<ArrowBackIcon />} color="inherit" sx={{ ml: -1 }}>Semua tipe kamar</Button>
         <Typography variant="h6" sx={{ fontWeight: 600, mt: 1 }}>{room ? `Ubah ${room.name}` : 'Tambah tipe kamar'}</Typography>
       </Box>
       <FormSection title="Detail kamar">
@@ -161,7 +161,7 @@ export function RoomForm() {
         <TextField multiline minRows={3} placeholder="mis. Termasuk listrik dan air, kamar di lantai 2 dengan jendela menghadap taman." value={form.description} onChange={(e) => update('description', e.target.value)} />
       </FormSection>
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-        <Button component={RouterLink} to={`/owner/properties/${kos.id}/rooms`} color="inherit">Batal</Button>
+        <Button component={RouterLink} to={`/console/owner/properties/${kos.id}/rooms`} color="inherit">Batal</Button>
         <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Menyimpan...' : room ? 'Simpan perubahan' : 'Tambah tipe kamar'}</Button>
       </Stack>
     </Stack>

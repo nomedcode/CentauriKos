@@ -79,7 +79,7 @@ Browsers upload straight to S3, so image size isn't limited by Lambda's 6 MB req
 | --- | --- | --- |
 | `/api/*` | Lambda function URL / API Gateway | Caching disabled. Forward all query strings and the `Authorization` and `Content-Type` headers (origin request policy `AllViewerExceptHostHeader` works). Allow all HTTP methods. |
 | `/uploads/*` | Uploads bucket (OAC) | Cache freely: file names are random and never reused. |
-| default | Frontend bucket | SPA: return `/index.html` for 403/404 so client routes like `/owner/properties` work. |
+| default | Frontend bucket | SPA: return `/index.html` for 403/404 so client routes like `/console/owner/properties` work. |
 
 ## 5. Environment variables (Lambda)
 

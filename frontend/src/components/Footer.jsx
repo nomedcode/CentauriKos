@@ -9,7 +9,7 @@ import { CONTACT } from '../pages/Legal'
 const COLUMNS = [
   ['Cari Kos', [['/search', 'Semua kos'], ['/search?type=putra', 'Kos putra'], ['/search?type=putri', 'Kos putri'], ['/search?type=campur', 'Kos campur'], ['/search?available=1', 'Masih ada kamar']]],
   ['Pencari Kos', [['/register', 'Buat akun'], ['/favorites', 'Favorit'], ['/bookings', 'Booking saya']]],
-  ['Pemilik Kos', [['/register?role=owner', 'Daftarkan kos'], ['/owner', 'Dashboard'], ['/owner/balance', 'Saldo & penarikan']]],
+  ['Pemilik Kos', [['/register?role=owner', 'Daftarkan kos'], ['/console/owner', 'Dashboard'], ['/console/owner/balance', 'Saldo & penarikan']]],
   ['Legal', [['/terms', 'Syarat & Ketentuan'], ['/privacy', 'Kebijakan Privasi'], [`mailto:${CONTACT}`, 'Hubungi kami']]],
 ]
 
@@ -50,7 +50,7 @@ function FooterLink({ to, children }) {
 }
 
 export default function Footer() {
-  const { data: cities } = useApi('properties/cities')
+  const { data: cities } = useApi('properties/cities', { limit: 8 })
   const columns = [COLUMNS[0], ['Kota', (cities || []).map((c) => [`/search?city=${encodeURIComponent(c.city)}`, c.city])], ...COLUMNS.slice(1)]
   return (
     <Box component="footer" sx={{ bgcolor: '#111', color: '#fff' }}>
