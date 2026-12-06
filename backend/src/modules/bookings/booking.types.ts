@@ -1,6 +1,6 @@
 import type { BookingStatus } from './booking.constants.ts'
 
-/** A row of the `bookings` table. */
+/** A booking request (a row of the `bookings` table). */
 export interface Booking {
   id: number
   code: string
@@ -24,8 +24,8 @@ export interface Booking {
   createdAt: Date
 }
 
-/** A booking joined with kos, room, seeker and owner details (see BOOKING_SELECT). */
-export interface BookingDetailRow extends Booking {
+/** A booking with kos, room, seeker and owner details (see BOOKING_SELECT). */
+export interface BookingDetail extends Booking {
   kosName: string
   kosCity: string
   kosAddress: string

@@ -11,7 +11,7 @@
 
 ## Schema changes
 
-Edit `backend/database/schema.sql`, update the row interfaces in the affected `*.types.ts`/repository files, apply the matching `ALTER` to your running database, and write the `ALTER` in the commit message or PR so others can apply it. See [setup.md](setup.md#database).
+Edit `backend/database/schema.sql`, update the `…Row` interface, the `to…()` mapper and the exported type in the affected repository/`*.types.ts` files, apply the matching `ALTER` to your running database, and write the `ALTER` in the commit message or PR so others can apply it. See [setup.md](setup.md#database).
 
 ## Git
 

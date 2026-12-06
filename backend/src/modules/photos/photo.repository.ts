@@ -7,6 +7,22 @@ export interface KosPhoto {
   sortOrder: number
 }
 
+interface KosPhotoRow {
+  id: number
+  kos_id: number
+  path: string
+  sort_order: number
+}
+
+function toKosPhoto(row: KosPhotoRow): KosPhoto {
+  return {
+    id: row.id,
+    kosId: row.kos_id,
+    path: row.path,
+    sortOrder: row.sort_order,
+  }
+}
+
 export const photoRepository = {
   findForKos(kosId: number): Promise<Pick<KosPhoto, 'id' | 'path'>[]> {
     return query<Pick<KosPhoto, 'id' | 'path'>>('SELECT id, path FROM kos_photos WHERE kos_id = ? ORDER BY sort_order, id', [kosId])
@@ -34,14 +50,15 @@ export const photoRepository = {
     return result.insertId
   },
 
-  findOwned(photoId: number, ownerId: number): Promise<KosPhoto | null> {
-    return queryOne<KosPhoto>(
+  async findOwned(photoId: number, ownerId: number): Promise<KosPhoto | null> {
+    const row = await queryOne<KosPhotoRow>(
       `SELECT p.*
        FROM kos_photos p
        JOIN kos k ON k.id = p.kos_id
        WHERE p.id = ? AND k.owner_id = ?`,
       [photoId, ownerId],
     )
+    return row ? toKosPhoto(row) : null
   },
 
   async delete(photoId: number): Promise<void> {

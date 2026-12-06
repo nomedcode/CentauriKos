@@ -11,19 +11,83 @@ export interface NewWithdrawal {
   bankAccountName: string
 }
 
+export interface Withdrawal {
+  id: number
+  ownerId: number
+  amount: number
+  bankName: string
+  bankAccountNo: string
+  bankAccountName: string
+  status: WithdrawalStatus
+  adminNote: string | null
+  transferRef: string | null
+  createdAt: Date
+  processedAt: Date | null
+}
+
+export interface AdminWithdrawal extends Withdrawal {
+  ownerName: string
+  ownerEmail: string
+}
+
+/** A row of the `withdrawals` table, as returned by `SELECT *`. */
+interface WithdrawalRow {
+  id: number
+  owner_id: number
+  amount: number
+  bank_name: string
+  bank_account_no: string
+  bank_account_name: string
+  status: WithdrawalStatus
+  admin_note: string | null
+  transfer_ref: string | null
+  created_at: Date
+  processed_at: Date | null
+}
+
+interface AdminWithdrawalRow extends WithdrawalRow {
+  owner_name: string
+  owner_email: string
+}
+
+function toWithdrawal(row: WithdrawalRow): Withdrawal {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    amount: row.amount,
+    bankName: row.bank_name,
+    bankAccountNo: row.bank_account_no,
+    bankAccountName: row.bank_account_name,
+    status: row.status,
+    adminNote: row.admin_note,
+    transferRef: row.transfer_ref,
+    createdAt: row.created_at,
+    processedAt: row.processed_at,
+  }
+}
+
+function toAdminWithdrawal(row: AdminWithdrawalRow): AdminWithdrawal {
+  return {
+    ...toWithdrawal(row),
+    ownerName: row.owner_name,
+    ownerEmail: row.owner_email,
+  }
+}
+
 export const withdrawalRepository = {
-  findForOwner(ownerId: number): Promise<Record<string, unknown>[]> {
-    return query<Record<string, unknown>>('SELECT * FROM withdrawals WHERE owner_id = ? ORDER BY created_at DESC', [ownerId])
+  async findForOwner(ownerId: number): Promise<Withdrawal[]> {
+    const rows = await query<WithdrawalRow>('SELECT * FROM withdrawals WHERE owner_id = ? ORDER BY created_at DESC', [ownerId])
+    return rows.map(toWithdrawal)
   },
 
-  findAllForAdmin(status: WithdrawalStatus | null): Promise<Record<string, unknown>[]> {
+  async findAllForAdmin(status: WithdrawalStatus | null): Promise<AdminWithdrawal[]> {
     const params: SqlValue[] = []
     let where = ''
     if (status) {
       where = 'WHERE w.status = ?'
       params.push(status)
     }
-    return query<Record<string, unknown>>(
+    const rows = await query<AdminWithdrawalRow>(
       `SELECT w.*, u.name AS owner_name, u.email AS owner_email
        FROM withdrawals w
        JOIN users u ON u.id = w.owner_id
@@ -32,6 +96,7 @@ export const withdrawalRepository = {
        LIMIT 500`,
       params,
     )
+    return rows.map(toAdminWithdrawal)
   },
 
   sumForOwner(ownerId: number, status: WithdrawalStatus): Promise<number> {

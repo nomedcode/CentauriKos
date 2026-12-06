@@ -12,6 +12,12 @@ export interface KosFacility {
   icon: string
 }
 
+interface KosFacilityRow {
+  kos_id: number
+  name: string
+  icon: string
+}
+
 export const facilityRepository = {
   findAll(): Promise<Facility[]> {
     return query<Facility>('SELECT id, name, icon FROM facilities ORDER BY name')
@@ -28,11 +34,11 @@ export const facilityRepository = {
     )
   },
 
-  findForKosList(kosIds: number[]): Promise<KosFacility[]> {
+  async findForKosList(kosIds: number[]): Promise<KosFacility[]> {
     if (kosIds.length === 0) {
-      return Promise.resolve([])
+      return []
     }
-    return query<KosFacility>(
+    const rows = await query<KosFacilityRow>(
       `SELECT kf.kos_id, f.name, f.icon
        FROM kos_facilities kf
        JOIN facilities f ON f.id = kf.facility_id
@@ -40,6 +46,7 @@ export const facilityRepository = {
        ORDER BY f.name`,
       [kosIds],
     )
+    return rows.map((row) => ({ kosId: row.kos_id, name: row.name, icon: row.icon }))
   },
 
   async nameTakenByOther(name: string, exceptId: number): Promise<boolean> {

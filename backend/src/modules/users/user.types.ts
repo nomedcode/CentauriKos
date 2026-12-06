@@ -1,6 +1,6 @@
 export type Role = 'owner' | 'seeker' | 'admin'
 
-/** A row of the `users` table. */
+/** A user account (a row of the `users` table). */
 export interface User {
   id: number
   role: Role

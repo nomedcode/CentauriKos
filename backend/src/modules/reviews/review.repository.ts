@@ -21,9 +21,40 @@ export interface NewReview {
   comment: string | null
 }
 
+interface ReviewRow {
+  id: number
+  rating: number
+  comment: string | null
+  created_at: Date
+}
+
+interface KosReviewRow extends ReviewRow {
+  seeker_name: string
+  seeker_avatar: string | null
+  room_name: string
+}
+
+function toReview(row: ReviewRow): Review {
+  return {
+    id: row.id,
+    rating: row.rating,
+    comment: row.comment,
+    createdAt: row.created_at,
+  }
+}
+
+function toKosReview(row: KosReviewRow): KosReview {
+  return {
+    ...toReview(row),
+    seekerName: row.seeker_name,
+    seekerAvatar: row.seeker_avatar,
+    roomName: row.room_name,
+  }
+}
+
 export const reviewRepository = {
-  findForKos(kosId: number): Promise<KosReview[]> {
-    return query<KosReview>(
+  async findForKos(kosId: number): Promise<KosReview[]> {
+    const rows = await query<KosReviewRow>(
       `SELECT rv.id, rv.rating, rv.comment, rv.created_at, u.name AS seeker_name, u.avatar AS seeker_avatar, r.name AS room_name
        FROM reviews rv
        JOIN users u ON u.id = rv.seeker_id
@@ -33,10 +64,12 @@ export const reviewRepository = {
        ORDER BY rv.created_at DESC`,
       [kosId],
     )
+    return rows.map(toKosReview)
   },
 
-  findForBooking(bookingId: number): Promise<Review | null> {
-    return queryOne<Review>('SELECT id, rating, comment, created_at FROM reviews WHERE booking_id = ?', [bookingId])
+  async findForBooking(bookingId: number): Promise<Review | null> {
+    const row = await queryOne<ReviewRow>('SELECT id, rating, comment, created_at FROM reviews WHERE booking_id = ?', [bookingId])
+    return row ? toReview(row) : null
   },
 
   async existsForBooking(bookingId: number): Promise<boolean> {

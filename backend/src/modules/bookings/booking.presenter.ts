@@ -1,11 +1,11 @@
-import type { BookingDetailRow } from './booking.types.ts'
+import type { BookingDetail } from './booking.types.ts'
 
-export type FormattedBooking = Omit<BookingDetailRow, 'feePercent' | 'reviewId'> & {
+export type FormattedBooking = Omit<BookingDetail, 'feePercent' | 'reviewId'> & {
   feePercent: number
   hasReview: boolean
 }
 
-export function formatBooking(row: BookingDetailRow): FormattedBooking {
+export function formatBooking(row: BookingDetail): FormattedBooking {
   const { reviewId, ...booking } = row
   return {
     ...booking,

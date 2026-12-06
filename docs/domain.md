@@ -12,7 +12,7 @@ Users register as seeker or owner. Admins are created by `npm run seed` only.
 
 ## Data model
 
-Tables and columns are snake_case. The API and the code use the same names in camelCase (`price_monthly` → `priceMonthly`).
+Tables and columns are snake_case. Repositories map them to camelCase, so the API and the rest of the code use `priceMonthly` for `price_monthly`.
 
 | Table | Notes |
 | --- | --- |

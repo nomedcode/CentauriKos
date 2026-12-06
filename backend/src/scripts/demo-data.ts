@@ -1,12 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { execute, query, queryOne, queryValue } from '#/db/query.ts'
+import { execute, query, queryValue } from '#/db/query.ts'
 import { addDays, addMonths, compactDate, todayUtc } from '#/helpers/date.ts'
 import { hashPassword } from '#/helpers/password.ts'
 import { randomHex } from '#/helpers/random.ts'
 import { calculateQuote } from '#/modules/bookings/pricing.ts'
 import { regionService } from '#/modules/regions/region.service.ts'
 import { settingsService } from '#/modules/settings/settings.service.ts'
+import { userRepository } from '#/modules/users/user.repository.ts'
 import { withdrawalService } from '#/modules/withdrawals/withdrawal.service.ts'
 import { getStorage } from '#/storage/storage.ts'
 import { SeededRandom } from './seeded-random.ts'
@@ -16,12 +17,13 @@ import { SeededRandom } from './seeded-random.ts'
  * database/demo), room types, paid bookings, reviews and a withdrawal.
  */
 
+/** An entry of `database/demo/kos.json`. Keys follow that file. */
 interface CatalogItem {
   photos: string
   city: string
   district: string
   type: 'putra' | 'putri' | 'campur'
-  priceMonthly: number
+  price_monthly: number
   facilities: string[]
   files: string[]
 }
@@ -293,7 +295,7 @@ async function createPaidBookings(kosId: number, rooms: DemoRoom[], seekerIds: n
 
 /** Open requests for the main demo owner, so the dashboard has something to act on. */
 async function createOpenRequests(mainOwnerId: number, seekerIds: number[], feePercent: number, paymentWindowHours: number): Promise<void> {
-  const rooms = await query<{ kosId: number; roomId: number; priceMonthly: number }>(
+  const rooms = await query<{ kos_id: number; room_id: number; price_monthly: number }>(
     `SELECT r.kos_id, r.id AS room_id, r.price_monthly
      FROM room_types r JOIN kos k ON k.id = r.kos_id
      WHERE k.owner_id = ? AND r.name = 'Standar'
@@ -306,7 +308,7 @@ async function createOpenRequests(mainOwnerId: number, seekerIds: number[], feeP
   for (const [index, room] of rooms.entries()) {
     const status = statuses[index]
     const seekerId = index === 1 ? seekerIds[0] : seekerIds[2 + index]
-    const quote = calculateQuote(room.priceMonthly, 3, feePercent)
+    const quote = calculateQuote(room.price_monthly, 3, feePercent)
     const startDate = addDays(todayUtc(), 7 + index * 5)
     const isAwaitingPayment = status === 'awaiting_payment'
 
@@ -317,8 +319,8 @@ async function createOpenRequests(mainOwnerId: number, seekerIds: number[], feeP
       [
         bookingCode(now),
         seekerId,
-        room.kosId,
-        room.roomId,
+        room.kos_id,
+        room.room_id,
         startDate,
         addMonths(startDate, 3),
         quote.priceMonthly,
@@ -340,10 +342,7 @@ async function createPaidWithdrawal(ownerId: number): Promise<void> {
   if (balance <= 1_000_000) {
     return
   }
-  const owner = await queryOne<{ bankName: string; bankAccountNo: string; bankAccountName: string }>(
-    'SELECT bank_name, bank_account_no, bank_account_name FROM users WHERE id = ?',
-    [ownerId],
-  )
+  const owner = await userRepository.findById(ownerId)
   await execute(
     `INSERT INTO withdrawals (owner_id, amount, bank_name, bank_account_no, bank_account_name, status, transfer_ref, created_at, processed_at)
      VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?)`,
@@ -371,7 +370,7 @@ export async function seedDemoData(demoDir: string): Promise<void> {
     usedNames.add(name)
 
     const kosId = await createKos(item, ownerIds[index % ownerIds.length], name, demoDir, facilityIds)
-    const rooms = await createRooms(kosId, item.priceMonthly)
+    const rooms = await createRooms(kosId, item.price_monthly)
     if (random.chance(80)) {
       paidBookings += await createPaidBookings(kosId, rooms, seekerIds, settings.platformFeePercent)
     }

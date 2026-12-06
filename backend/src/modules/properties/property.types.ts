@@ -3,7 +3,7 @@ export type KosType = (typeof KOS_TYPES)[number]
 
 export type KosStatus = 'active' | 'inactive' | 'suspended'
 
-/** A row of the `kos` table. */
+/** A kos listing (a row of the `kos` table). */
 export interface Kos {
   id: number
   ownerId: number

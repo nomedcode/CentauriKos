@@ -17,7 +17,7 @@ export interface SearchFilters {
   viewerId: number
 }
 
-export interface SearchRow {
+export interface KosSearchResult {
   id: number
   name: string
   type: KosType
@@ -40,14 +40,34 @@ export interface KosWithOwner extends Kos {
   ownerSince: Date
 }
 
-export interface CityRow {
+export interface CitySummary {
   city: string
   count: number
   minPrice: number
   cover: string | null
 }
 
-export interface FavoriteKosRow {
+export interface OwnerKosListItem extends Kos {
+  cover: string | null
+  minPrice: number | null
+  totalUnits: number
+  occupiedUnits: number
+  pendingBookings: number
+}
+
+export interface AdminKosListItem {
+  id: number
+  name: string
+  type: KosType
+  city: string
+  status: KosStatus
+  createdAt: Date
+  ownerName: string
+  ownerEmail: string
+  paidBookings: number
+}
+
+export interface FavoriteKos {
   id: number
   name: string
   type: KosType
@@ -59,6 +79,189 @@ export interface FavoriteKosRow {
   cover: string | null
   rating: string | null
   reviewCount: number
+}
+
+/** A row of the `kos` table, as returned by `SELECT *`. */
+interface KosRow {
+  id: number
+  owner_id: number
+  name: string
+  type: KosType
+  description: string | null
+  rules: string | null
+  address: string
+  province: string | null
+  city: string
+  district: string | null
+  village: string | null
+  postal_code: string | null
+  region_code: string | null
+  status: KosStatus
+  created_at: Date
+  updated_at: Date
+}
+
+interface KosWithOwnerRow extends KosRow {
+  owner_name: string
+  owner_avatar: string | null
+  owner_active: number
+  owner_since: Date
+}
+
+interface OwnerKosListRow extends KosRow {
+  cover: string | null
+  min_price: number | null
+  total_units: string
+  occupied_units: number
+  pending_bookings: number
+}
+
+interface AdminKosListRow {
+  id: number
+  name: string
+  type: KosType
+  city: string
+  status: KosStatus
+  created_at: Date
+  owner_name: string
+  owner_email: string
+  paid_bookings: number
+}
+
+interface SearchResultRow {
+  id: number
+  name: string
+  type: KosType
+  address: string
+  city: string
+  district: string | null
+  created_at: Date
+  min_price: number
+  available_units: number
+  cover: string | null
+  rating: string | null
+  review_count: number
+  is_favorite: number
+}
+
+interface CitySummaryRow {
+  city: string
+  count: number
+  min_price: number
+  cover: string | null
+}
+
+interface FavoriteKosRow {
+  id: number
+  name: string
+  type: KosType
+  address: string
+  city: string
+  district: string | null
+  status: KosStatus
+  min_price: number | null
+  cover: string | null
+  rating: string | null
+  review_count: number
+}
+
+function toKos(row: KosRow): Kos {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    name: row.name,
+    type: row.type,
+    description: row.description,
+    rules: row.rules,
+    address: row.address,
+    province: row.province,
+    city: row.city,
+    district: row.district,
+    village: row.village,
+    postalCode: row.postal_code,
+    regionCode: row.region_code,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function toKosWithOwner(row: KosWithOwnerRow): KosWithOwner {
+  return {
+    ...toKos(row),
+    ownerName: row.owner_name,
+    ownerAvatar: row.owner_avatar,
+    ownerActive: row.owner_active,
+    ownerSince: row.owner_since,
+  }
+}
+
+function toOwnerKosListItem(row: OwnerKosListRow): OwnerKosListItem {
+  return {
+    ...toKos(row),
+    cover: row.cover,
+    minPrice: row.min_price,
+    totalUnits: Number(row.total_units),
+    occupiedUnits: row.occupied_units,
+    pendingBookings: row.pending_bookings,
+  }
+}
+
+function toAdminKosListItem(row: AdminKosListRow): AdminKosListItem {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    city: row.city,
+    status: row.status,
+    createdAt: row.created_at,
+    ownerName: row.owner_name,
+    ownerEmail: row.owner_email,
+    paidBookings: row.paid_bookings,
+  }
+}
+
+function toSearchResult(row: SearchResultRow): KosSearchResult {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    address: row.address,
+    city: row.city,
+    district: row.district,
+    createdAt: row.created_at,
+    minPrice: row.min_price,
+    availableUnits: row.available_units,
+    cover: row.cover,
+    rating: row.rating,
+    reviewCount: row.review_count,
+    isFavorite: row.is_favorite,
+  }
+}
+
+function toCitySummary(row: CitySummaryRow): CitySummary {
+  return {
+    city: row.city,
+    count: row.count,
+    minPrice: row.min_price,
+    cover: row.cover,
+  }
+}
+
+function toFavoriteKos(row: FavoriteKosRow): FavoriteKos {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    address: row.address,
+    city: row.city,
+    district: row.district,
+    status: row.status,
+    minPrice: row.min_price,
+    cover: row.cover,
+    rating: row.rating,
+    reviewCount: row.review_count,
+  }
 }
 
 const SORT_SQL: Record<SearchSort, string> = {
@@ -134,24 +337,26 @@ export const propertyRepository = {
     return Number(await queryValue(`SELECT COUNT(*) FROM (${sql}) t`, params))
   },
 
-  search(filters: SearchFilters, limit: number, offset: number): Promise<SearchRow[]> {
+  async search(filters: SearchFilters, limit: number, offset: number): Promise<KosSearchResult[]> {
     const { sql, params } = buildSearchQuery(filters)
-    return query<SearchRow>(`${sql} ORDER BY ${SORT_SQL[filters.sort]} LIMIT ? OFFSET ?`, [...params, limit, offset])
+    const rows = await query<SearchResultRow>(`${sql} ORDER BY ${SORT_SQL[filters.sort]} LIMIT ? OFFSET ?`, [...params, limit, offset])
+    return rows.map(toSearchResult)
   },
 
-  findWithOwner(id: number): Promise<KosWithOwner | null> {
-    return queryOne<KosWithOwner>(
+  async findWithOwner(id: number): Promise<KosWithOwner | null> {
+    const row = await queryOne<KosWithOwnerRow>(
       `SELECT k.*, u.name AS owner_name, u.avatar AS owner_avatar, u.is_active AS owner_active, u.created_at AS owner_since
        FROM kos k
        JOIN users u ON u.id = k.owner_id
        WHERE k.id = ?`,
       [id],
     )
+    return row ? toKosWithOwner(row) : null
   },
 
   /** Cities that have at least one listed kos, with the count and cheapest room. */
-  findCities(): Promise<CityRow[]> {
-    return query<CityRow>(
+  async findCities(): Promise<CitySummary[]> {
+    const rows = await query<CitySummaryRow>(
       `SELECT k.city, COUNT(DISTINCT k.id) AS count, MIN(r.price_monthly) AS min_price,
          (SELECT p.path FROM kos_photos p JOIN kos k2 ON k2.id = p.kos_id
           WHERE k2.city = k.city AND k2.status = 'active'
@@ -163,10 +368,11 @@ export const propertyRepository = {
        GROUP BY k.city
        ORDER BY count DESC, k.city`,
     )
+    return rows.map(toCitySummary)
   },
 
-  findFavoritesOf(userId: number): Promise<FavoriteKosRow[]> {
-    return query<FavoriteKosRow>(
+  async findFavoritesOf(userId: number): Promise<FavoriteKos[]> {
+    const rows = await query<FavoriteKosRow>(
       `SELECT k.id, k.name, k.type, k.address, k.city, k.district, k.status,
          (SELECT MIN(r.price_monthly) FROM room_types r WHERE r.kos_id = k.id AND r.is_deleted = 0) AS min_price,
          ${COVER_SUBQUERY} AS cover,
@@ -178,14 +384,16 @@ export const propertyRepository = {
        ORDER BY f.created_at DESC`,
       [userId],
     )
+    return rows.map(toFavoriteKos)
   },
 
   async isActive(id: number): Promise<boolean> {
     return (await queryValue("SELECT id FROM kos WHERE id = ? AND status = 'active'", [id])) !== null
   },
 
-  findOwned(id: number, ownerId: number): Promise<Kos | null> {
-    return queryOne<Kos>('SELECT * FROM kos WHERE id = ? AND owner_id = ?', [id, ownerId])
+  async findOwned(id: number, ownerId: number): Promise<Kos | null> {
+    const row = await queryOne<KosRow>('SELECT * FROM kos WHERE id = ? AND owner_id = ?', [id, ownerId])
+    return row ? toKos(row) : null
   },
 
   async isOwnedBy(id: number, ownerId: number): Promise<boolean> {
@@ -193,8 +401,8 @@ export const propertyRepository = {
   },
 
   /** The owner's kos with cover, prices, unit counts and pending bookings. */
-  findAllForOwner(ownerId: number): Promise<Record<string, unknown>[]> {
-    return query<Record<string, unknown>>(
+  async findAllForOwner(ownerId: number): Promise<OwnerKosListItem[]> {
+    const rows = await query<OwnerKosListRow>(
       `SELECT k.*,
          ${COVER_SUBQUERY} AS cover,
          (SELECT MIN(r.price_monthly) FROM room_types r WHERE r.kos_id = k.id AND r.is_deleted = 0) AS min_price,
@@ -207,6 +415,7 @@ export const propertyRepository = {
        ORDER BY k.created_at DESC`,
       [ownerId],
     )
+    return rows.map(toOwnerKosListItem)
   },
 
   async create(ownerId: number, fields: KosFields, status: KosStatus): Promise<number> {
@@ -264,14 +473,14 @@ export const propertyRepository = {
     return (await queryValue('SELECT id FROM bookings WHERE kos_id = ? LIMIT 1', [id])) !== null
   },
 
-  findAllForAdmin(search: string): Promise<Record<string, unknown>[]> {
+  async findAllForAdmin(search: string): Promise<AdminKosListItem[]> {
     const params: SqlValue[] = []
     let where = ''
     if (search !== '') {
       where = 'WHERE k.name LIKE ? OR k.city LIKE ? OR u.name LIKE ?'
       params.push(`%${search}%`, `%${search}%`, `%${search}%`)
     }
-    return query<Record<string, unknown>>(
+    const rows = await query<AdminKosListRow>(
       `SELECT k.id, k.name, k.type, k.city, k.status, k.created_at, u.name AS owner_name, u.email AS owner_email,
          (SELECT COUNT(*) FROM bookings b WHERE b.kos_id = k.id AND b.status = 'paid') AS paid_bookings
        FROM kos k
@@ -281,6 +490,7 @@ export const propertyRepository = {
        LIMIT 500`,
       params,
     )
+    return rows.map(toAdminKosListItem)
   },
 
   async updateStatus(id: number, status: KosStatus): Promise<void> {

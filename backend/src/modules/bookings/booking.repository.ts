@@ -1,6 +1,7 @@
 import { execute, query, queryNumber, queryOne, queryValue } from '#/db/query.ts'
 import type { SqlValue } from '#/db/query.ts'
-import type { Booking, BookingDetailRow, BookingListFilters, NewBooking } from './booking.types.ts'
+import type { BookingStatus } from './booking.constants.ts'
+import type { Booking, BookingDetail, BookingListFilters, NewBooking } from './booking.types.ts'
 
 const BOOKING_SELECT = `
   SELECT b.*, k.name AS kos_name, k.city AS kos_city, k.address AS kos_address, k.owner_id,
@@ -14,12 +15,96 @@ const BOOKING_SELECT = `
   JOIN users s ON s.id = b.seeker_id
   JOIN users o ON o.id = k.owner_id`
 
+/** A row of the `bookings` table, as returned by `SELECT *`. */
+interface BookingRow {
+  id: number
+  code: string
+  seeker_id: number
+  kos_id: number
+  room_type_id: number
+  start_date: string
+  months: number
+  end_date: string
+  price_monthly: number
+  subtotal: number
+  fee_percent: string
+  platform_fee: number
+  total: number
+  status: BookingStatus
+  note: string | null
+  reject_reason: string | null
+  approved_at: Date | null
+  payment_due_at: Date | null
+  paid_at: Date | null
+  created_at: Date
+}
+
+/** A row returned by BOOKING_SELECT. */
+interface BookingDetailRow extends BookingRow {
+  kos_name: string
+  kos_city: string
+  kos_address: string
+  owner_id: number
+  room_name: string
+  seeker_name: string
+  seeker_email: string
+  seeker_phone: string | null
+  owner_name: string
+  owner_phone: string | null
+  cover: string | null
+  review_id: number | null
+}
+
+function toBooking(row: BookingRow): Booking {
+  return {
+    id: row.id,
+    code: row.code,
+    seekerId: row.seeker_id,
+    kosId: row.kos_id,
+    roomTypeId: row.room_type_id,
+    startDate: row.start_date,
+    months: row.months,
+    endDate: row.end_date,
+    priceMonthly: row.price_monthly,
+    subtotal: row.subtotal,
+    feePercent: row.fee_percent,
+    platformFee: row.platform_fee,
+    total: row.total,
+    status: row.status,
+    note: row.note,
+    rejectReason: row.reject_reason,
+    approvedAt: row.approved_at,
+    paymentDueAt: row.payment_due_at,
+    paidAt: row.paid_at,
+    createdAt: row.created_at,
+  }
+}
+
+function toBookingDetail(row: BookingDetailRow): BookingDetail {
+  return {
+    ...toBooking(row),
+    kosName: row.kos_name,
+    kosCity: row.kos_city,
+    kosAddress: row.kos_address,
+    ownerId: row.owner_id,
+    roomName: row.room_name,
+    seekerName: row.seeker_name,
+    seekerEmail: row.seeker_email,
+    seekerPhone: row.seeker_phone,
+    ownerName: row.owner_name,
+    ownerPhone: row.owner_phone,
+    cover: row.cover,
+    reviewId: row.review_id,
+  }
+}
+
 export const bookingRepository = {
-  findDetailedById(id: number): Promise<BookingDetailRow | null> {
-    return queryOne<BookingDetailRow>(`${BOOKING_SELECT} WHERE b.id = ?`, [id])
+  async findDetailedById(id: number): Promise<BookingDetail | null> {
+    const row = await queryOne<BookingDetailRow>(`${BOOKING_SELECT} WHERE b.id = ?`, [id])
+    return row ? toBookingDetail(row) : null
   },
 
-  list(filters: BookingListFilters): Promise<BookingDetailRow[]> {
+  async list(filters: BookingListFilters): Promise<BookingDetail[]> {
     const where: string[] = []
     const params: SqlValue[] = []
 
@@ -46,12 +131,14 @@ export const bookingRepository = {
     }
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
-    return query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY b.created_at DESC LIMIT 200`, params)
+    const rows = await query<BookingDetailRow>(`${BOOKING_SELECT} ${whereSql} ORDER BY b.created_at DESC LIMIT 200`, params)
+    return rows.map(toBookingDetail)
   },
 
   /** Locks a booking row until the current transaction ends. */
-  lockById(id: number): Promise<Booking | null> {
-    return queryOne<Booking>('SELECT * FROM bookings WHERE id = ? FOR UPDATE', [id])
+  async lockById(id: number): Promise<Booking | null> {
+    const row = await queryOne<BookingRow>('SELECT * FROM bookings WHERE id = ? FOR UPDATE', [id])
+    return row ? toBooking(row) : null
   },
 
   /** Bookings whose payment deadline has passed (optionally only one booking). */

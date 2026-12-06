@@ -1,5 +1,5 @@
 import type { Facility } from '#/modules/facilities/facility.repository.ts'
-import type { FavoriteKosRow, SearchRow } from './property.repository.ts'
+import type { FavoriteKos, KosSearchResult } from './property.repository.ts'
 
 /** A kos as shown on a card in search results and favorites. */
 export interface KosCard {
@@ -22,7 +22,7 @@ function toRating(rating: string | null): number | null {
   return rating !== null ? Number(rating) : null
 }
 
-export function toSearchCard(row: SearchRow, facilities: Pick<Facility, 'name' | 'icon'>[]): KosCard {
+export function toSearchCard(row: KosSearchResult, facilities: Pick<Facility, 'name' | 'icon'>[]): KosCard {
   return {
     id: row.id,
     name: row.name,
@@ -40,7 +40,7 @@ export function toSearchCard(row: SearchRow, facilities: Pick<Facility, 'name' |
   }
 }
 
-export function toFavoriteCard(row: FavoriteKosRow): KosCard {
+export function toFavoriteCard(row: FavoriteKos): KosCard {
   return {
     id: row.id,
     name: row.name,

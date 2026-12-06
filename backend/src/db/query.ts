@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise'
-import { camelCaseRow } from './column-case.ts'
 import { getPool } from './pool.ts'
 
 /**
@@ -22,13 +21,10 @@ function executor(): Pool | PoolConnection {
   return transactionStorage.getStore() ?? getPool()
 }
 
-/**
- * Runs a SELECT and returns all rows. Column names are converted to camelCase,
- * e.g. `SELECT created_at, kos_id AS kos` gives `{ createdAt, kos }`.
- */
+/** Runs a SELECT and returns all rows, keyed by column name. */
 export async function query<T>(sql: string, params: SqlValue[] = []): Promise<T[]> {
   const [rows] = await executor().query<RowDataPacket[]>(sql, params)
-  return rows.map((row) => camelCaseRow(row)) as T[]
+  return rows as T[]
 }
 
 /** Runs a SELECT and returns the first row, or null. */

@@ -15,7 +15,7 @@ import type { BookingStatus } from './booking.constants.ts'
 import { formatBooking } from './booking.presenter.ts'
 import type { FormattedBooking } from './booking.presenter.ts'
 import { bookingRepository } from './booking.repository.ts'
-import type { BookingDetailRow } from './booking.types.ts'
+import type { BookingDetail } from './booking.types.ts'
 import { calculateQuote } from './pricing.ts'
 
 const MAX_START_DAYS_AHEAD = 90
@@ -37,7 +37,7 @@ export interface ListBookingsInput {
  * Loads a booking the user is allowed to see: the seeker who made it,
  * the owner of the kos, or an admin. Everyone else gets 404.
  */
-async function findForUser(bookingId: number, user: User): Promise<BookingDetailRow> {
+async function findForUser(bookingId: number, user: User): Promise<BookingDetail> {
   const booking = await bookingRepository.findDetailedById(bookingId)
   const isAllowed =
     booking !== null &&

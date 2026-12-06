@@ -1,6 +1,6 @@
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'expired'
 
-/** A row of the `payments` table. */
+/** A QRIS payment attempt for a booking (a row of the `payments` table). */
 export interface Payment {
   id: number
   bookingId: number

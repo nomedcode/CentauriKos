@@ -1,7 +1,8 @@
 import { execute, query, queryNumber, queryOne, queryValue } from '#/db/query.ts'
+import type { SqlValue } from '#/db/query.ts'
 import { OCCUPYING_STATUSES_SQL } from '#/modules/bookings/booking.constants.ts'
 
-/** A row of the `room_types` table. */
+/** A room type of a kos (a row of the `room_types` table). */
 export interface RoomType {
   id: number
   kosId: number
@@ -21,9 +22,40 @@ export interface RoomFields {
   totalUnits: number
 }
 
+/** A row of the `room_types` table, as returned by `SELECT *`. */
+interface RoomTypeRow {
+  id: number
+  kos_id: number
+  name: string
+  size: string | null
+  description: string | null
+  price_monthly: number
+  total_units: number
+  is_deleted: number
+}
+
+function toRoomType(row: RoomTypeRow): RoomType {
+  return {
+    id: row.id,
+    kosId: row.kos_id,
+    name: row.name,
+    size: row.size,
+    description: row.description,
+    priceMonthly: row.price_monthly,
+    totalUnits: row.total_units,
+    isDeleted: row.is_deleted,
+  }
+}
+
+async function findOneRoomType(sql: string, params: SqlValue[]): Promise<RoomType | null> {
+  const row = await queryOne<RoomTypeRow>(sql, params)
+  return row ? toRoomType(row) : null
+}
+
 export const roomRepository = {
-  findForKos(kosId: number): Promise<RoomType[]> {
-    return query<RoomType>('SELECT * FROM room_types WHERE kos_id = ? AND is_deleted = 0 ORDER BY price_monthly', [kosId])
+  async findForKos(kosId: number): Promise<RoomType[]> {
+    const rows = await query<RoomTypeRow>('SELECT * FROM room_types WHERE kos_id = ? AND is_deleted = 0 ORDER BY price_monthly', [kosId])
+    return rows.map(toRoomType)
   },
 
   /** Number of units taken by bookings that are awaiting payment or paid and not yet ended. */
@@ -37,7 +69,7 @@ export const roomRepository = {
 
   /** A room type that can be booked right now: not deleted, kos active, owner active. */
   findBookable(id: number): Promise<RoomType | null> {
-    return queryOne<RoomType>(
+    return findOneRoomType(
       `SELECT r.*
        FROM room_types r
        JOIN kos k ON k.id = r.kos_id
@@ -49,7 +81,7 @@ export const roomRepository = {
 
   /** A room type that can be priced: not deleted and its kos is active. */
   findQuotable(id: number): Promise<RoomType | null> {
-    return queryOne<RoomType>(
+    return findOneRoomType(
       `SELECT r.*
        FROM room_types r
        JOIN kos k ON k.id = r.kos_id
@@ -60,11 +92,11 @@ export const roomRepository = {
 
   /** Locks a room type row until the current transaction ends. */
   lockById(id: number): Promise<RoomType | null> {
-    return queryOne<RoomType>('SELECT * FROM room_types WHERE id = ? FOR UPDATE', [id])
+    return findOneRoomType('SELECT * FROM room_types WHERE id = ? FOR UPDATE', [id])
   },
 
   findOwned(id: number, ownerId: number): Promise<RoomType | null> {
-    return queryOne<RoomType>(
+    return findOneRoomType(
       `SELECT r.*
        FROM room_types r
        JOIN kos k ON k.id = r.kos_id

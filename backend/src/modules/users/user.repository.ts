@@ -32,17 +32,79 @@ export interface AdminUserListItem {
   createdAt: Date
 }
 
+/** A row of the `users` table, as returned by `SELECT *`. */
+interface UserRow {
+  id: number
+  role: Role
+  name: string
+  email: string
+  phone: string | null
+  avatar: string | null
+  password_hash: string
+  is_active: number
+  bank_name: string | null
+  bank_account_no: string | null
+  bank_account_name: string | null
+  created_at: Date
+}
+
+interface AdminUserListRow {
+  id: number
+  role: Role
+  name: string
+  email: string
+  phone: string | null
+  avatar: string | null
+  is_active: number
+  created_at: Date
+}
+
+function toUser(row: UserRow): User {
+  return {
+    id: row.id,
+    role: row.role,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    avatar: row.avatar,
+    passwordHash: row.password_hash,
+    isActive: row.is_active,
+    bankName: row.bank_name,
+    bankAccountNo: row.bank_account_no,
+    bankAccountName: row.bank_account_name,
+    createdAt: row.created_at,
+  }
+}
+
+function toAdminUserListItem(row: AdminUserListRow): AdminUserListItem {
+  return {
+    id: row.id,
+    role: row.role,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    avatar: row.avatar,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+  }
+}
+
+async function findOneUser(sql: string, params: SqlValue[]): Promise<User | null> {
+  const row = await queryOne<UserRow>(sql, params)
+  return row ? toUser(row) : null
+}
+
 export const userRepository = {
   findById(id: number): Promise<User | null> {
-    return queryOne<User>('SELECT * FROM users WHERE id = ?', [id])
+    return findOneUser('SELECT * FROM users WHERE id = ?', [id])
   },
 
   findActiveById(id: number): Promise<User | null> {
-    return queryOne<User>('SELECT * FROM users WHERE id = ? AND is_active = 1', [id])
+    return findOneUser('SELECT * FROM users WHERE id = ? AND is_active = 1', [id])
   },
 
   findByEmail(email: string): Promise<User | null> {
-    return queryOne<User>('SELECT * FROM users WHERE email = ?', [email])
+    return findOneUser('SELECT * FROM users WHERE email = ?', [email])
   },
 
   async emailExists(email: string): Promise<boolean> {
@@ -94,7 +156,7 @@ export const userRepository = {
     await query('SELECT id FROM users WHERE id = ? FOR UPDATE', [id])
   },
 
-  listForAdmin(filters: AdminUserFilters): Promise<AdminUserListItem[]> {
+  async listForAdmin(filters: AdminUserFilters): Promise<AdminUserListItem[]> {
     const where = ['1 = 1']
     const params: SqlValue[] = []
 
@@ -107,7 +169,7 @@ export const userRepository = {
       params.push(`%${filters.search}%`, `%${filters.search}%`)
     }
 
-    return query<AdminUserListItem>(
+    const rows = await query<AdminUserListRow>(
       `SELECT id, role, name, email, phone, avatar, is_active, created_at
        FROM users
        WHERE ${where.join(' AND ')}
@@ -115,6 +177,7 @@ export const userRepository = {
        LIMIT 500`,
       params,
     )
+    return rows.map(toAdminUserListItem)
   },
 
   async toggleActive(id: number): Promise<boolean> {

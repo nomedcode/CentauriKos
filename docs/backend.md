@@ -33,7 +33,7 @@ Each domain folder (`modules/bookings/`, `modules/properties/`, …) holds some 
 | `*.routes.ts` | Hono routers. One per audience, e.g. `propertyRoutes`, `ownerPropertyRoutes`, `adminPropertyRoutes`. Role guards go here: `router.use(requireRole('owner'))`. |
 | `*.controller.ts` | One handler per endpoint, built with `factory.createHandlers(validateJson(schema), async (c) => ...)`. Reads input and the user, calls **one** service function, returns `c.json(...)`. No SQL, no business rules. |
 | `*.service.ts` | Business rules, ownership checks, transactions and user-facing errors (`fail(...)`). Exported as an object, e.g. `bookingService.approve`. |
-| `*.repository.ts` | SQL only. Exported as an object of small functions, e.g. `bookingRepository.lockById`. Returns rows typed with interfaces. |
+| `*.repository.ts` | SQL only. Exported as an object of small functions, e.g. `bookingRepository.lockById`. Maps database rows (snake_case `…Row` interfaces) to camelCase objects with `to…()` functions before returning them. |
 | `*.presenter.ts` | Turns rows into response JSON (number casting, hiding fields), e.g. `toPublicUser`, `formatBooking`. |
 | `*.types.ts`, `*.schemas.ts` | Row interfaces, zod request schemas. |
 
@@ -101,7 +101,9 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 - **Transactions:** wrap a check plus a write that must be atomic in `transaction(async () => { ... })` and lock rows with `... FOR UPDATE` (see `bookingService.approve`, `applyPayment`). Every repository call inside the callback automatically uses the transaction's connection (AsyncLocalStorage). Nested calls join the outer transaction.
 - **SQL:** always use `?` placeholders. Arrays expand for `IN (?)`. Guard against empty arrays.
 - **Naming: snake_case in the database, camelCase everywhere else.**
-  - Write SQL with the real column names (`SELECT kos_id, created_at ...`). `query()` converts every column name to camelCase, so the row comes back as `{ kosId, createdAt }`. Type rows with camelCase fields. Aliases are converted too (`AS kos_name` → `kosName`).
+  - SQL uses the real column names (`SELECT kos_id, created_at ...`, `AS owner_name`), and `query()` returns rows exactly as MySQL sends them, keyed by column name. Nothing is converted automatically.
+  - Each repository declares a private `…Row` interface that matches the SQL result (snake_case) and a `to…(row)` function that maps it to the exported camelCase type, e.g. `BookingRow` → `toBooking()` → `Booking`. Repositories return only the mapped objects, so services never see snake_case. When you add a column, add it to the `…Row` interface, the mapper and the exported type.
+  - Rows without snake_case columns (e.g. `SELECT id, name, icon`) can be returned as they are.
   - Request bodies, query parameters and responses are camelCase (`{ roomTypeId, startDate }`, `?minPrice=`).
   - Values stay as they are: status values (`awaiting_payment`), setting keys in the `settings` table (`platform_fee_percent`) and upload purposes (`kos_photo`) are data, not field names.
   - Third-party payloads follow their own spec: DOKU's request and response fields and S3's presigned POST fields are not renamed.
@@ -119,7 +121,7 @@ Example: `POST /api/owner/rooms/duplicate` that copies a room type.
 
 | Helper | Purpose |
 | --- | --- |
-| `query<T>(sql, params)`, `queryOne`, `queryValue`, `queryNumber` (`db/query.ts`) | All rows, first row or `null`, first column, first column as a number. Column names come back camelCase |
+| `query<T>(sql, params)`, `queryOne`, `queryValue`, `queryNumber` (`db/query.ts`) | All rows, first row or `null`, first column, first column as a number. Rows are keyed by column name (snake_case) |
 | `execute(sql, params)` | INSERT/UPDATE/DELETE → `{ affectedRows, insertId }` |
 | `transaction(fn)` | Runs `fn` in a transaction; rolls back on throw |
 | `fail(message, status)` (`helpers/http-error.ts`) | Throws a user-facing `HttpError` |
