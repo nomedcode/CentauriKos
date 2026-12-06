@@ -9,8 +9,10 @@
     "dev": "node --watch src/server.ts",
     "start": "node src/server.ts",
     "seed": "node src/scripts/seed.ts",
+    "migrate": "node src/scripts/migrate.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:integration": "vitest run --mode integration",
     "build": "node build.ts"
   },
   "dependencies": {

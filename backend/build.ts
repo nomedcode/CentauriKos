@@ -1,8 +1,13 @@
+import { cpSync, existsSync, rmSync } from 'node:fs'
 import { build } from 'esbuild'
 
+// One artifact, two Lambda handlers: lambda.handler (API) and init.handler (database initialization).
+rmSync('dist', { recursive: true, force: true })
+
 await build({
-  entryPoints: ['src/lambda.ts'],
-  outfile: 'dist/lambda.mjs',
+  entryPoints: { lambda: 'src/lambda.ts', init: 'src/init-lambda.ts' },
+  outdir: 'dist',
+  outExtension: { '.js': '.mjs' },
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -15,4 +20,11 @@ await build({
   },
 })
 
-console.log('Built dist/lambda.mjs')
+// The init handler reads the baseline schema and migrations next to itself (dist/database).
+for (const path of ['regions.sql', 'schema.sql', 'migrations']) {
+  if (existsSync(`database/${path}`)) {
+    cpSync(`database/${path}`, `dist/database/${path}`, { recursive: true, force: true })
+  }
+}
+
+console.log('Built dist/lambda.mjs, dist/init.mjs and dist/database/')

@@ -7,6 +7,15 @@ const DATABASE_TIME_ZONE = '+00:00'
 
 let pool: Pool | null = null
 
+/**
+ * Aurora (DB_SSL=1): TLS verified against the bundled Amazon RDS CA.
+ * Local Docker MySQL (no TLS): MySQL 8.4's caching_sha2_password needs the server's RSA key for a
+ * user's first login, which mysql2 only fetches over plaintext when allowed. Fine on the local Docker network only.
+ */
+export function connectionSecurity() {
+  return env.DB_SSL ? { ssl: 'Amazon RDS' } : { allowPublicKeyRetrieval: true }
+}
+
 function createPool(): Pool {
   const newPool = mysql.createPool({
     host: env.DB_HOST,
@@ -22,7 +31,7 @@ function createPool(): Pool {
     // "2026-01-31T06:45:00.000Z". DATE columns stay plain "YYYY-MM-DD" strings.
     dateStrings: ['DATE'],
     timezone: 'Z',
-    ssl: env.DB_SSL ? 'Amazon RDS' : undefined,
+    ...connectionSecurity(),
   })
 
   newPool.on('connection', (connection) => {
@@ -40,7 +49,7 @@ export function getPool(): Pool {
   return pool
 }
 
-/** Closes the pool. Used by CLI scripts so the process can exit. */
+/** Closes the pool. Used by CLI scripts so the process can exit, and by the Lambda handler after every invocation. */
 export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end()

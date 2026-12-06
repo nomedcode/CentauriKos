@@ -49,6 +49,9 @@ const envSchema = z.object({
   DB_CONNECTION_LIMIT: z.coerce.number().int().positive().default(5),
   DB_SSL: booleanFlag,
 
+  /** Init Lambda only: folder with regions.sql, schema.sql and migrations/ (defaults to next to the bundle). */
+  DATABASE_DIR: z.string().optional(),
+
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   UPLOADS_DIR: z.string().default(resolve(process.cwd(), 'uploads')),
   S3_BUCKET: z.string().optional(),
@@ -56,6 +59,8 @@ const envSchema = z.object({
 
   ADMIN_EMAIL: z.string().default('admin@kost.local'),
   ADMIN_PASSWORD: z.string().default('admin12345'),
+  /** Password for the seeded demo accounts. Deployments use a generated one. */
+  DEMO_PASSWORD: z.string().default('password123'),
 
   DOKU_MODE: z.enum(['sandbox', 'production']).default('production'),
   DOKU_CLIENT_ID: z.string().optional(),
