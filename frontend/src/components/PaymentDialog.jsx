@@ -114,7 +114,12 @@ export default function PaymentDialog({ booking, open, onClose, onPaid }) {
               {image && <Button href={image} download={`QRIS-${booking.code}.png`}>Simpan QR</Button>}
               <Button onClick={manualCheck} disabled={checking}>{checking ? 'Memeriksa...' : 'Saya sudah bayar'}</Button>
             </Stack>
-            {payment.demo && <Button variant="outlined" color="success" onClick={demoPay}>Bayar (Demo)</Button>}
+            {payment.demo && (
+              <>
+                <Alert severity="info" sx={{ textAlign: 'left' }}>Mode demo: pembayaran ini simulasi, tidak ada uang yang ditransfer.</Alert>
+                <Button variant="outlined" color="success" onClick={demoPay}>Bayar (Demo)</Button>
+              </>
+            )}
           </Stack>
         )}
       </DialogContent>

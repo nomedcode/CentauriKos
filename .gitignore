@@ -1,3 +1,12 @@
 .env
 node_modules
 dist
+
+# Terraform (commit .terraform.lock.hcl, never state or plans)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+backend_override.tf
+backend/lambda.zip
