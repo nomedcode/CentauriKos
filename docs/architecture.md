@@ -6,16 +6,18 @@ Development (docker compose):
 browser ──► frontend (Vite :5173) ──/api, /uploads proxy──► backend (Node + Hono :8080) ──mysql2──► db (MySQL :3306 → host :3307)
 ```
 
-Production (see [deployment.md](deployment.md)):
+Production on AWS (details in [deployment.md](deployment.md), runbook in [operations.md](operations.md), diagrams in [architecture.drawio](architecture.drawio)):
 
 ```
-browser ──► CloudFront ─┬─ /api/*     ──► Lambda (dist/lambda.mjs) ──► Aurora Serverless v2 (MySQL)
-                        ├─ /uploads/* ──► S3 bucket
-                        └─ default    ──► frontend build (S3)
-browser ──presigned POST──► S3 (image uploads)
+browser ──► CloudFront ─┬─ /api/*     ──► API Gateway HTTP API ──► Lambda alias "live" (dist/lambda.mjs) ──► Aurora Serverless v2 (MySQL, 0–2 ACU)
+                        ├─ /uploads/* ──► S3 media bucket
+                        └─ default    ──► S3 frontend bucket (+ CloudFront Function for SPA routes)
+browser ──presigned POST──► S3 media bucket (image uploads)
 ```
 
 The browser only talks to one origin: Vite in development, CloudFront in production. API calls carry `Authorization: Bearer <token>`.
+
+Lambda runs in two private subnets without internet access (S3 through a gateway endpoint), so it can only reach Aurora and S3. Infrastructure is Terraform in two roots: `infra/bootstrap` (persistent: state bucket, OIDC, deploy role, secrets, budget) and `infra/application` (ephemeral: everything above). GitHub Actions deploys and destroys it on demand.
 
 ## Repository layout
 
@@ -23,25 +25,32 @@ The browser only talks to one origin: Vite in development, CloudFront in product
 .
 ├── docker-compose.yml
 ├── .env.example
+├── CONTRIBUTING.md           local workflow, migrations, Lambda and networking rules
+├── .github/                  CODEOWNERS; workflows ci.yml, deploy.yml, destroy.yml
+├── infra/
+│   ├── bootstrap/            Terraform, persistent (state bucket, OIDC, deploy role, secrets, budget)
+│   └── application/          Terraform, ephemeral (VPC, Aurora, S3, CloudFront, API, Lambda, monitoring)
+├── scripts/deployment/       bootstrap.sh, deploy.sh, destroy.sh, smoke-test.sh, lib.sh
 ├── backend/
-│   ├── package.json          scripts: dev, typecheck, test, build, seed; "#/*" import alias
-│   ├── build.ts              esbuild bundle for Lambda → dist/lambda.mjs
-│   ├── Dockerfile            local dev image (seed, then dev server)
-│   ├── database/             schema.sql, regions.sql, demo/ (gitignored)
+│   ├── package.json          scripts: dev, typecheck, test, test:integration, build, migrate, seed; "#/*" import alias
+│   ├── build.ts              esbuild bundles for Lambda → dist/lambda.mjs, dist/init.mjs, dist/database/
+│   ├── Dockerfile            local dev image (migrate, seed, then dev server)
+│   ├── database/             regions.sql + schema.sql (frozen baseline), migrations/, fixtures/, manual/, demo/ (gitignored)
 │   ├── src/
 │   │   ├── app.ts            Hono app: middleware, /api routes, error handlers
 │   │   ├── routes.ts         every URL prefix → module router
 │   │   ├── server.ts         local server; serves /uploads and the local upload receiver
-│   │   ├── lambda.ts         Lambda handler
+│   │   ├── lambda.ts         Lambda handler (closes the DB pool after every invocation)
+│   │   ├── init-lambda.ts    database init Lambda: app user, baseline, migrations, seed
 │   │   ├── config/           env.ts (zod-validated env), features.ts
-│   │   ├── db/               pool.ts, query.ts (query helpers, transaction)
+│   │   ├── db/               pool.ts, query.ts (query helpers, transaction), migrate.ts (migration runner)
 │   │   ├── middleware/       auth, require-role, demo-mode-only, security-headers, error-handler
 │   │   ├── helpers/          validation, date, http-error, token, password, request, money, random, image-type
 │   │   ├── storage/          storage driver (local / S3), image upload flow
 │   │   ├── modules/          auth, users, settings, regions, facilities, properties, photos, rooms,
 │   │   │                     favorites, bookings, payments, reviews, withdrawals, dashboard, newsletter, uploads
-│   │   └── scripts/          seed.ts, demo-data.ts, demo-avatars.ts
-│   ├── test/                 vitest unit tests
+│   │   └── scripts/          migrate.ts, seed.ts, seed-runner.ts, demo-data.ts, demo-png.ts, demo-avatars.ts
+│   ├── test/                 vitest unit tests; integration/ runs against a real MySQL
 │   └── uploads/              local uploads (Docker volume, gitignored)
 └── frontend/
     ├── index.html            loads Figtree and Material Icons fonts
