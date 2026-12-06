@@ -19,7 +19,9 @@ Prasyarat di mesin maintainer: AWS CLI v2, Terraform ≥ 1.11, Node 26, `zip`, `
 
 Yang dibuat bootstrap (persisten, tidak ikut terhapus saat destroy): bucket state (versioning, SSE, HTTPS-only, Block Public Access, `prevent_destroy`), bucket backup, OIDC provider, role `centaurikos-github-deploy`, secret SSM `/centaurikos/demo/*`, topic SNS `centaurikos-alerts`, budget `centaurikos-monthly` ($3/$5/$10 + forecast).
 
-Secret dibuat dengan `ephemeral random_password` + `value_wo`, jadi **tidak tersimpan di state Terraform maupun plan**. Rotasi: naikkan `secrets_version` (mis. `TF_VAR_secrets_version=2`) lalu jalankan bootstrap dan deploy lagi. Mengganti master password DB juga butuh `master_password_wo_version` baru di `infra/application/database.tf`.
+Secret dibuat dengan `ephemeral random_password` + `value_wo`, jadi **tidak tersimpan di state Terraform maupun plan**. Rotasi: naikkan `secrets_version` (mis. `TF_VAR_secrets_version=2`), jalankan bootstrap, lalu Deploy. Deploy mengirim master password baru ke Aurora (versi write-only mengikuti `secrets_version`) dan menyinkronkan password app user. Rotasi JWT secret membuat semua user harus login ulang.
+
+Role deploy hanya boleh membuat role Lambda dengan permissions boundary `centaurikos-lambda-boundary` (log, media `uploads/*`, network interface VPC), sehingga tidak bisa dipakai untuk menaikkan hak akses.
 
 ## 2. Konfigurasi GitHub (sekali)
 
@@ -37,7 +39,17 @@ Tidak ada AWS access key di GitHub. Workflow memakai OIDC dan kredensial sementa
 
 - *Required reviewers*: maintainer (`nomedcode`). Setiap deploy/destroy menunggu approval.
 - *Deployment branches and tags*: **Selected branches** → `main` saja.
-- Role AWS hanya percaya token dengan subject `repo:nomedcode/CentauriKos:environment:aws-demo`. Karena subject berbasis environment tidak memuat nama branch, pembatasan branch ada di aturan environment ini **dan** di `if: github.ref == 'refs/heads/main'` pada workflow.
+**OIDC subject dengan branch (wajib, sekali).** Subject default GitHub untuk job ber-environment tidak memuat branch. Role AWS hanya percaya subject `repo:nomedcode/CentauriKos:environment:aws-demo:ref:refs/heads/main`, jadi atur template subject repo agar memuat `ref`:
+
+```bash
+echo '{"use_default":false,"include_claim_keys":["repo","context","ref"]}' |
+  gh api -X PUT repos/nomedcode/CentauriKos/actions/oidc/customization/sub --input -
+gh api repos/nomedcode/CentauriKos/actions/oidc/customization/sub   # cek hasilnya
+```
+
+Tanpa pengaturan ini role tidak bisa di-assume (fail closed). Template berlaku untuk semua job OIDC di repo ini. Format subject `…:ref:refs/heads/main` mengikuti pola dokumentasi GitHub; jika deploy pertama gagal dengan `Not authorized to perform sts:AssumeRoleWithWebIdentity`, cek klaim `sub` sebenarnya di log job dan sesuaikan `infra/bootstrap/iam.tf`.
+
+Lapisan lain: aturan branch environment ini dan `if: github.ref == 'refs/heads/main'` di workflow.
 
 **Branch protection / ruleset untuk `main`** (Settings → Rules → Rulesets, atau Branches):
 

@@ -60,7 +60,7 @@ fi
 
 PLAN_ARGS=()
 [[ "$MODE" == restore ]] && PLAN_ARGS+=(-var "restore_snapshot_identifier=$SNAPSHOT")
-terraform -chdir="$APP_DIR" plan -out=tfplan "${PLAN_ARGS[@]}"
+terraform -chdir="$APP_DIR" plan -out=tfplan ${PLAN_ARGS[@]+"${PLAN_ARGS[@]}"}
 if [[ "$PLAN_ONLY" == 1 ]]; then
   log "Plan only: nothing changed"
   exit 0
@@ -99,37 +99,49 @@ fi
 
 # 7. Code + environment for both functions, then publish immutable versions
 ENV_FILE="$SECRET_DIR/environment.json"
-node -e '
-  const [file, ...pairs] = process.argv.slice(1)
-  const variables = Object.fromEntries(pairs.map((pair) => [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]))
-  require("node:fs").writeFileSync(file, JSON.stringify({ Variables: variables }), { mode: 0o600 })
-' "$ENV_FILE" \
-  "APP_ORIGIN=$APP_URL" "DEMO_MODE=1" "JWT_SECRET=$JWT_SECRET" \
-  "DB_HOST=$DB_ENDPOINT" "DB_PORT=3306" "DB_NAME=$DB_NAME" "DB_USER=kost_app" "DB_PASS=$DB_APP_PASSWORD" \
-  "DB_CONNECTION_LIMIT=1" "DB_SSL=1" "STORAGE_DRIVER=s3" "S3_BUCKET=$MEDIA_BUCKET" \
-  "NODE_OPTIONS=--enable-source-maps"
+# Secrets reach node through its environment, never its argument list (visible in the process table).
+ENV_FILE="$ENV_FILE" APP_URL="$APP_URL" JWT_SECRET="$JWT_SECRET" DB_ENDPOINT="$DB_ENDPOINT" DB_NAME="$DB_NAME" \
+  DB_APP_PASSWORD="$DB_APP_PASSWORD" MEDIA_BUCKET="$MEDIA_BUCKET" node -e '
+  const e = process.env
+  const Variables = {
+    APP_ORIGIN: e.APP_URL, DEMO_MODE: "1", JWT_SECRET: e.JWT_SECRET,
+    DB_HOST: e.DB_ENDPOINT, DB_PORT: "3306", DB_NAME: e.DB_NAME, DB_USER: "kost_app", DB_PASS: e.DB_APP_PASSWORD,
+    DB_CONNECTION_LIMIT: "1", DB_SSL: "1", STORAGE_DRIVER: "s3", S3_BUCKET: e.MEDIA_BUCKET,
+    NODE_OPTIONS: "--enable-source-maps",
+  }
+  require("node:fs").writeFileSync(e.ENV_FILE, JSON.stringify({ Variables }), { mode: 0o600 })
+'
 
+# Prints the new version number. Runs inside $(...), where `set -e` does not apply: every step checks itself.
 publish() {
-  local function_name=$1
-  aws lambda update-function-code --function-name "$function_name" --zip-file "fileb://$REPO_ROOT/backend/lambda.zip" >/dev/null
-  aws lambda wait function-updated-v2 --function-name "$function_name"
-  aws lambda update-function-configuration --function-name "$function_name" --environment "file://$ENV_FILE" >/dev/null
-  aws lambda wait function-updated-v2 --function-name "$function_name"
-  aws lambda publish-version --function-name "$function_name" --description "$(git -C "$REPO_ROOT" rev-parse --short HEAD)" --query Version --output text
+  local function_name=$1 version
+  aws lambda update-function-code --function-name "$function_name" --zip-file "fileb://$REPO_ROOT/backend/lambda.zip" >/dev/null || return 1
+  aws lambda wait function-updated-v2 --function-name "$function_name" || return 1
+  aws lambda update-function-configuration --function-name "$function_name" --environment "file://$ENV_FILE" >/dev/null || return 1
+  aws lambda wait function-updated-v2 --function-name "$function_name" || return 1
+  version=$(aws lambda publish-version --function-name "$function_name" \
+    --description "$(git -C "$REPO_ROOT" rev-parse --short HEAD)" --query Version --output text) || return 1
+  aws lambda wait published-version-active --function-name "$function_name" --qualifier "$version" || return 1
+  printf '%s' "$version"
 }
 
 log "Publishing Lambda code"
-INIT_VERSION=$(publish "$INIT_FUNCTION")
-API_VERSION=$(publish "$API_FUNCTION")
+INIT_VERSION=$(publish "$INIT_FUNCTION") || fail "Publishing $INIT_FUNCTION failed"
+API_VERSION=$(publish "$API_FUNCTION") || fail "Publishing $API_FUNCTION failed"
 
 # 8. Database: wait for Aurora, app user, baseline, migrations, seed. Stops the rollout on failure.
 log "Initializing database ($MODE)"
 PAYLOAD_FILE="$SECRET_DIR/init-payload.json"
 RESULT_FILE="$SECRET_DIR/init-result.json"
-node -e '
-  const [file, mode, masterUser, masterPassword, adminEmail, adminPassword, demoPassword] = process.argv.slice(1)
-  require("node:fs").writeFileSync(file, JSON.stringify({ mode, masterUser, masterPassword, adminEmail, adminPassword, demoPassword }), { mode: 0o600 })
-' "$PAYLOAD_FILE" "$MODE" "$DB_MASTER_USER" "$DB_MASTER_PASSWORD" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" "$DEMO_PASSWORD"
+PAYLOAD_FILE="$PAYLOAD_FILE" MODE="$MODE" DB_MASTER_USER="$DB_MASTER_USER" DB_MASTER_PASSWORD="$DB_MASTER_PASSWORD" \
+  ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" DEMO_PASSWORD="$DEMO_PASSWORD" node -e '
+  const e = process.env
+  const payload = {
+    mode: e.MODE, masterUser: e.DB_MASTER_USER, masterPassword: e.DB_MASTER_PASSWORD,
+    adminEmail: e.ADMIN_EMAIL, adminPassword: e.ADMIN_PASSWORD, demoPassword: e.DEMO_PASSWORD,
+  }
+  require("node:fs").writeFileSync(e.PAYLOAD_FILE, JSON.stringify(payload), { mode: 0o600 })
+'
 
 FUNCTION_ERROR=$(aws lambda invoke --function-name "$INIT_FUNCTION" --qualifier "$INIT_VERSION" \
   --cli-read-timeout 0 --payload "fileb://$PAYLOAD_FILE" --query FunctionError --output text "$RESULT_FILE")

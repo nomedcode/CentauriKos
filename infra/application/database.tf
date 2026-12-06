@@ -34,7 +34,7 @@ resource "aws_rds_cluster" "main" {
   database_name                   = "kost"
   master_username                 = "ckadmin"
   master_password_wo              = ephemeral.aws_ssm_parameter.db_master_password.value
-  master_password_wo_version      = 1
+  master_password_wo_version      = data.terraform_remote_state.bootstrap.outputs.secrets_version
   db_subnet_group_name            = aws_db_subnet_group.main.name
   db_cluster_parameter_group_name = aws_rds_cluster_parameter_group.main.name
   vpc_security_group_ids          = [aws_security_group.database.id]

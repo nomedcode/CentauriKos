@@ -19,6 +19,15 @@ output "deploy_role_arn" {
   value = aws_iam_role.deploy.arn
 }
 
+output "secrets_version" {
+  description = "Version of the generated secrets; the application root sends a new master password when it changes."
+  value       = var.secrets_version
+}
+
+output "lambda_permissions_boundary_arn" {
+  value = aws_iam_policy.lambda_boundary.arn
+}
+
 output "alerts_topic_arn" {
   value = aws_sns_topic.alerts.arn
 }

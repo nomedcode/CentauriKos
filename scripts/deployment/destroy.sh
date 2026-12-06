@@ -49,10 +49,10 @@ if [[ "$MODE" == backup ]]; then
 
   log "Copying media to s3://$BACKUP_BUCKET/media/$STAMP/"
   aws s3 sync "s3://$MEDIA_BUCKET/uploads/" "s3://$BACKUP_BUCKET/media/$STAMP/uploads/" --only-show-errors
-  # shellcheck disable=SC2016 # backticks are a JMESPath literal, not shell
-  SOURCE_COUNT=$(aws s3api list-objects-v2 --bucket "$MEDIA_BUCKET" --prefix uploads/ --query 'length(Contents || `[]`)' --output text)
-  # shellcheck disable=SC2016
-  COPY_COUNT=$(aws s3api list-objects-v2 --bucket "$BACKUP_BUCKET" --prefix "media/$STAMP/uploads/" --query 'length(Contents || `[]`)' --output text)
+  # Counted over all pages (list-objects-v2 --query would count per 1000-object page).
+  count_objects() { aws s3 ls "$1" --recursive --summarize | sed -n 's/^ *Total Objects: //p'; }
+  SOURCE_COUNT=$(count_objects "s3://$MEDIA_BUCKET/uploads/")
+  COPY_COUNT=$(count_objects "s3://$BACKUP_BUCKET/media/$STAMP/uploads/")
   [[ "$SOURCE_COUNT" == "$COPY_COUNT" ]] || fail "Media copy has $COPY_COUNT of $SOURCE_COUNT objects; nothing was destroyed"
 
   MANIFEST="$SECRET_DIR/manifest.json"

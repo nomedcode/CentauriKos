@@ -97,14 +97,16 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   # Uploaded images: random, never-reused file names, so they can be cached for long.
+  # Uploads are image-only (content type locked in the presigned POST); nosniff keeps browsers from treating them as anything else.
   ordered_cache_behavior {
-    path_pattern           = "/uploads/*"
-    target_origin_id       = "media"
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized.id
+    path_pattern               = "/uploads/*"
+    target_origin_id           = "media"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
   }
 
   restrictions {

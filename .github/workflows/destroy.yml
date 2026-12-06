@@ -49,6 +49,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           role-session-name: centaurikos-destroy-${{ github.run_id }}
+          role-duration-seconds: 7200 # role maximum; the default 1 h can expire while ENIs and CloudFront are released
           aws-region: ${{ vars.AWS_REGION }}
       - name: Destroy
         env:

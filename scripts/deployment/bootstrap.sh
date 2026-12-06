@@ -23,12 +23,13 @@ OVERRIDE="$BOOTSTRAP_DIR/backend_override.tf"
 read -r -p "Bootstrap CentauriKos in this account and region? [y/N] " answer
 [[ "$answer" == "y" || "$answer" == "Y" ]] || fail "Cancelled"
 
-if aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+# A local state file means an earlier first run stopped before migrating: keep using it, even if the bucket exists.
+if [[ ! -f "$BOOTSTRAP_DIR/terraform.tfstate" ]] && aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
   log "State bucket $BUCKET exists: using remote state"
   terraform -chdir="$BOOTSTRAP_DIR" init -reconfigure -backend-config="bucket=$BUCKET" -backend-config="region=$AWS_REGION"
   FIRST_RUN=0
 else
-  log "First run: applying with local state, then migrating it to $BUCKET"
+  log "First run (or resuming one): applying with local state, then migrating it to $BUCKET"
   printf 'terraform {\n  backend "local" {}\n}\n' >"$OVERRIDE"
   trap 'rm -f "$OVERRIDE"; rm -rf "$SECRET_DIR"' EXIT
   terraform -chdir="$BOOTSTRAP_DIR" init -reconfigure
