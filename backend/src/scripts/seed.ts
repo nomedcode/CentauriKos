@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { env } from '#/config/env.ts'
 import { isDemoMode } from '#/config/features.ts'
-import { closePool } from '#/db/pool.ts'
+import { closePool, usesTls } from '#/db/pool.ts'
 import { queryValue } from '#/db/query.ts'
 import { seedDatabase } from './seed-runner.ts'
 
@@ -27,7 +27,15 @@ async function waitForDatabase(): Promise<void> {
   throw new Error('Database tidak dapat dihubungi')
 }
 
+/** The defaults are public (README); only a local database may use them. */
+function refuseDefaultPasswordsOnRemoteDatabase(): void {
+  if (usesTls() && (env.ADMIN_PASSWORD === 'admin12345' || env.DEMO_PASSWORD === 'password123')) {
+    throw new Error('Set ADMIN_PASSWORD and DEMO_PASSWORD: the defaults are only allowed on a local database')
+  }
+}
+
 try {
+  refuseDefaultPasswordsOnRemoteDatabase()
   await waitForDatabase()
   await seedDatabase({
     adminEmail: env.ADMIN_EMAIL,

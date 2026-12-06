@@ -68,31 +68,70 @@ async function tableExists(connection: Connection, table: string): Promise<boole
 
 /** Runs `work` while holding a per-database named lock, so two runners never migrate at once. */
 async function withMigrationLock<T>(connection: Connection, work: () => Promise<T>): Promise<T> {
-  const [[{ name }]] = await connection.query<RowDataPacket[]>("SELECT CONCAT(DATABASE(), '.schema_migrations') AS name")
+  // MySQL lock names are limited to 64 characters, so hash the database name.
+  const [[{ name }]] = await connection.query<RowDataPacket[]>("SELECT CONCAT('migrations_', MD5(DATABASE())) AS name")
   const [[{ locked }]] = await connection.query<RowDataPacket[]>('SELECT GET_LOCK(?, ?) AS locked', [name, LOCK_TIMEOUT_SECONDS])
   if (locked !== 1) {
-    throw new Error(`Another migration run holds the lock "${name}"; try again when it has finished`)
+    throw new Error('Another migration run holds the migration lock; try again when it has finished')
   }
   try {
     return await work()
   } finally {
-    await connection.query('SELECT RELEASE_LOCK(?)', [name])
+    // Never hide the real error; the lock is released with the session anyway.
+    await connection.query('SELECT RELEASE_LOCK(?)', [name]).catch(() => {})
   }
+}
+
+/** Rows in regions.sql (one "('code','name')" tuple per line). */
+function expectedRegionRows(regionsSql: string): number {
+  return regionsSql.split('\n').filter((line) => line.startsWith("('")).length
+}
+
+/** Name of the last table schema.sql creates; if it exists, every earlier CREATE ran. */
+function lastBaselineTable(schemaSql: string): string {
+  const tables = [...schemaSql.matchAll(/^CREATE TABLE `?(\w+)`?/gm)].map((match) => match[1])
+  return tables.at(-1)!
+}
+
+async function regionRows(connection: Connection): Promise<number> {
+  if (!(await tableExists(connection, 'regions'))) {
+    return 0
+  }
+  const [[{ n }]] = await connection.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM regions')
+  return Number(n)
 }
 
 /**
  * Creates the baseline tables on an empty database (`regions.sql`, then `schema.sql`).
- * A database that already has the `users` table is left alone.
+ * A database that already has the `users` table is left alone, after checking the baseline is complete.
+ * MySQL DDL is not transactional, so a run cut off midway can leave a partial baseline:
+ * - before `users` exists there is no app data yet, so a half-loaded `regions` table is reloaded;
+ * - after that, it stops with instructions instead of guessing.
  */
 export async function ensureBaseline(connection: Connection, databaseDir: string): Promise<'created' | 'existing'> {
+  const regionsSql = readFileSync(join(databaseDir, 'regions.sql'), 'utf8')
+  const schemaSql = readFileSync(join(databaseDir, 'schema.sql'), 'utf8')
+  const expectedRegions = expectedRegionRows(regionsSql)
+
   return withMigrationLock(connection, async () => {
     if (await tableExists(connection, 'users')) {
+      const lastTable = lastBaselineTable(schemaSql)
+      if (!(await tableExists(connection, lastTable)) || (await regionRows(connection)) < expectedRegions) {
+        throw new Error(
+          `Incomplete baseline: "users" exists but table "${lastTable}" or the regions data is missing. ` +
+            'An earlier initialization was interrupted. If the database holds no data yet, drop and recreate it, then run again.',
+        )
+      }
       return 'existing'
     }
-    if (!(await tableExists(connection, 'regions'))) {
-      await connection.query(readFileSync(join(databaseDir, 'regions.sql'), 'utf8'))
+
+    if ((await tableExists(connection, 'regions')) && (await regionRows(connection)) < expectedRegions) {
+      await connection.query('DROP TABLE regions') // reference data only; no app tables exist yet
     }
-    await connection.query(readFileSync(join(databaseDir, 'schema.sql'), 'utf8'))
+    if (!(await tableExists(connection, 'regions'))) {
+      await connection.query(regionsSql)
+    }
+    await connection.query(schemaSql)
     return 'created'
   })
 }

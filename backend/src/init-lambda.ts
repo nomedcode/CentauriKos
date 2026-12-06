@@ -4,7 +4,7 @@ import mysql from 'mysql2/promise'
 import type { Connection, RowDataPacket } from 'mysql2/promise'
 import { env } from '#/config/env.ts'
 import { ensureBaseline, migrate } from '#/db/migrate.ts'
-import { closePool, connectionSecurity } from '#/db/pool.ts'
+import { closePool, connectionSecurity, usesTls } from '#/db/pool.ts'
 import { seedDatabase } from '#/scripts/seed-runner.ts'
 
 /**
@@ -65,6 +65,9 @@ function validate(event: InitEvent): void {
   }
 }
 
+/** Errors worth retrying while Aurora starts or resumes; wrong credentials fail at once. */
+const RETRYABLE_CONNECT_ERRORS = new Set(['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'PROTOCOL_CONNECTION_LOST'])
+
 async function connectAsMaster(event: InitEvent): Promise<Connection> {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -80,10 +83,11 @@ async function connectAsMaster(event: InitEvent): Promise<Connection> {
         ...connectionSecurity(),
       })
     } catch (error) {
-      if (attempt >= CONNECT_ATTEMPTS) {
-        throw error
+      const code = (error as { code?: string }).code ?? ''
+      if (attempt >= CONNECT_ATTEMPTS || !RETRYABLE_CONNECT_ERRORS.has(code)) {
+        throw new Error(`Cannot connect to the database as the master user (code ${code || 'unknown'})`)
       }
-      log('waiting-for-database', { attempt, code: (error as { code?: string }).code })
+      log('waiting-for-database', { attempt, code })
       await sleep(5000)
     }
   }
@@ -91,14 +95,19 @@ async function connectAsMaster(event: InitEvent): Promise<Connection> {
 
 async function ensureDatabaseAndAppUser(master: Connection): Promise<void> {
   const database = mysql.escapeId(env.DB_NAME)
-  const requireSsl = env.DB_SSL ? ' REQUIRE SSL' : ''
+  const requireSsl = usesTls() ? ' REQUIRE SSL' : ''
   await master.query(`CREATE DATABASE IF NOT EXISTS ${database} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`)
   await master.query(`USE ${database}`)
   await master.query("SET time_zone = '+00:00'")
-  await master.query(`CREATE USER IF NOT EXISTS ?@'%' IDENTIFIED BY ?${requireSsl}`, [env.DB_USER, env.DB_PASS])
-  // Keeps the password in sync with SSM, also after restoring a snapshot taken under an older password.
-  await master.query(`ALTER USER ?@'%' IDENTIFIED BY ?${requireSsl}`, [env.DB_USER, env.DB_PASS])
-  await master.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${database}.* TO ?@'%'`, [env.DB_USER])
+  try {
+    await master.query(`CREATE USER IF NOT EXISTS ?@'%' IDENTIFIED BY ?${requireSsl}`, [env.DB_USER, env.DB_PASS])
+    // Keeps the password in sync with SSM, also after restoring a snapshot taken under an older password.
+    await master.query(`ALTER USER ?@'%' IDENTIFIED BY ?${requireSsl}`, [env.DB_USER, env.DB_PASS])
+    await master.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${database}.* TO ?@'%'`, [env.DB_USER])
+  } catch (error) {
+    // The client-side formatted SQL contains the password; never let it reach the logs.
+    throw new Error(`App user setup failed (code ${(error as { code?: string }).code ?? 'unknown'})`)
+  }
 }
 
 async function countRows(master: Connection): Promise<InitResult['counts']> {

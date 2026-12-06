@@ -7,13 +7,18 @@ const DATABASE_TIME_ZONE = '+00:00'
 
 let pool: Pool | null = null
 
+/** TLS is always on in Lambda (Aurora), whatever DB_SSL says, so a missing or mistyped flag can't fall back to plaintext. */
+export function usesTls(): boolean {
+  return env.DB_SSL || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)
+}
+
 /**
- * Aurora (DB_SSL=1): TLS verified against the bundled Amazon RDS CA.
+ * Aurora: TLS verified against the bundled Amazon RDS CA.
  * Local Docker MySQL (no TLS): MySQL 8.4's caching_sha2_password needs the server's RSA key for a
  * user's first login, which mysql2 only fetches over plaintext when allowed. Fine on the local Docker network only.
  */
 export function connectionSecurity() {
-  return env.DB_SSL ? { ssl: 'Amazon RDS' } : { allowPublicKeyRetrieval: true }
+  return usesTls() ? { ssl: 'Amazon RDS' } : { allowPublicKeyRetrieval: true }
 }
 
 function createPool(): Pool {

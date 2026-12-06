@@ -110,6 +110,33 @@ describe('migrations against MySQL', () => {
     await connection.end()
   })
 
+  it('reloads a half-loaded regions table when no app tables exist yet', async () => {
+    const connection = await mysql.createConnection(settings(await freshDatabase()))
+    const baseline = folderWith({
+      'regions.sql': "CREATE TABLE regions (code VARCHAR(13) PRIMARY KEY, name VARCHAR(100) NOT NULL);\nINSERT INTO regions VALUES\n('11','Aceh'),\n('12','Sumatera Utara');",
+      'schema.sql': 'CREATE TABLE users (id INT PRIMARY KEY);\nCREATE TABLE settings (`key` VARCHAR(60) PRIMARY KEY);',
+    })
+    await connection.query("CREATE TABLE regions (code VARCHAR(13) PRIMARY KEY, name VARCHAR(100) NOT NULL); INSERT INTO regions VALUES ('11','Aceh');")
+
+    expect(await ensureBaseline(connection, baseline)).toBe('created')
+
+    const [[regions]] = await connection.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM regions')
+    expect(regions.n).toBe(2)
+    await connection.end()
+  })
+
+  it('stops with instructions when the schema was only partly created', async () => {
+    const connection = await mysql.createConnection(settings(await freshDatabase()))
+    const baseline = folderWith({
+      'regions.sql': 'CREATE TABLE regions (code VARCHAR(13) PRIMARY KEY, name VARCHAR(100) NOT NULL);',
+      'schema.sql': 'CREATE TABLE users (id INT PRIMARY KEY);\nCREATE TABLE settings (`key` VARCHAR(60) PRIMARY KEY);',
+    })
+    await connection.query('CREATE TABLE regions (code VARCHAR(13) PRIMARY KEY, name VARCHAR(100) NOT NULL); CREATE TABLE users (id INT PRIMARY KEY);')
+
+    await expect(ensureBaseline(connection, baseline)).rejects.toThrow(/Incomplete baseline.*settings/)
+    await connection.end()
+  })
+
   it('refuses to continue when an applied migration file was edited', async () => {
     const connection = await mysql.createConnection(settings(await freshDatabase()))
     await ensureBaseline(connection, smallBaselineDir())
