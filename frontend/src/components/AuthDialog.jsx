@@ -25,9 +25,6 @@ const ROLES = {
   },
 }
 
-// Local demo accounts use password123; deployed demo passwords are generated, so only the email is prefilled there.
-const DEMO_PASSWORD = import.meta.env.DEV ? 'password123' : ''
-
 const BUDGETS = [['1000000', '≤ Rp1 jt'], ['1500000', '≤ Rp1,5 jt'], ['2000000', '≤ Rp2 jt'], ['3000000', '≤ Rp3 jt']]
 
 function PasswordField(props) {
@@ -90,8 +87,8 @@ function LoginForm({ onDone, onSwitch }) {
         {config.demoMode && (
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
             <Typography variant="caption" color="text.secondary">Akun demo:</Typography>
-            <Chip size="small" variant="outlined" label="Pencari" onClick={() => setForm({ email: 'pencari@kost.local', password: DEMO_PASSWORD })} />
-            <Chip size="small" variant="outlined" label="Pemilik" onClick={() => setForm({ email: 'pemilik@kost.local', password: DEMO_PASSWORD })} />
+            <Chip size="small" variant="outlined" label="Pencari" onClick={() => setForm({ email: 'pencari@kost.local', password: 'password123' })} />
+            <Chip size="small" variant="outlined" label="Pemilik" onClick={() => setForm({ email: 'pemilik@kost.local', password: 'password123' })} />
           </Stack>
         )}
         <Typography variant="body2" sx={{ textAlign: 'center' }}>
