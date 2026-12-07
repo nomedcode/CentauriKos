@@ -276,6 +276,7 @@ data "aws_iam_policy_document" "deploy" {
     resources = [
       "${local.arn_prefix}:cloudwatch:${local.region}:${local.account_id}:alarm:centaurikos-*",
       "${local.arn_prefix}:cloudwatch::${local.account_id}:dashboard/centaurikos-*",
+      "${local.arn_prefix}:cloudwatch::${local.account_id}:dashboard/centaurikos",
     ]
   }
 
