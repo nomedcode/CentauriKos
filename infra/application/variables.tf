@@ -11,9 +11,9 @@ variable "restore_snapshot_identifier" {
 }
 
 variable "aurora_version_prefix" {
-  description = "Newest Aurora MySQL engine version with this prefix is used when the cluster is created. Auto-pause needs 3.08+."
+  description = "Full Aurora MySQL engine version to use at cluster creation. Use a version that supports auto-pause."
   type        = string
-  default     = "8.0.mysql_aurora.3"
+  default     = "8.0.mysql_aurora.3.14.0"
 }
 
 variable "aurora_max_acu" {
