@@ -7,7 +7,7 @@ locals {
 # Only jobs of this exact repository, in the protected environment, on main can assume the role.
 # GitHub's default subject for environment jobs has no branch, so the repository's OIDC subject template
 # must include the ref (one-time setting, see docs/operations.md): the subject then looks like
-# repo:<owner>/<repo>:environment:<name>:ref:refs/heads/main. Without that setting the trust fails closed.
+# repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:<name>:ref:refs/heads/main.
 data "aws_iam_policy_document" "deploy_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]

@@ -5,9 +5,9 @@ variable "region" {
 }
 
 variable "github_repository" {
-  description = "owner/name of the only repository allowed to assume the deploy role."
+  description = "Immutable owner@owner-id/repo@repo-id in the GitHub OIDC subject."
   type        = string
-  default     = "nomedcode/CentauriKos"
+  default     = "nomedcode@70189601/CentauriKos@1480237325"
 }
 
 variable "github_environment" {

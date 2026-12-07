@@ -29,7 +29,7 @@ Role deploy hanya boleh membuat role Lambda dengan permissions boundary `centaur
 
 | Variable | Nilai |
 | --- | --- |
-| `AWS_REGION` | `ap-southeast-3` |
+| `AWS_REGION` | `region` dari output bootstrap (`ap-southeast-2` untuk Sydney) |
 | `AWS_ACCOUNT_ID` | account ID dari output bootstrap |
 | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` dari output bootstrap |
 
@@ -39,10 +39,10 @@ Tidak ada AWS access key di GitHub. Workflow memakai OIDC dan kredensial sementa
 
 - *Required reviewers*: maintainer (`nomedcode`). Setiap deploy/destroy menunggu approval.
 - *Deployment branches and tags*: **Selected branches** → `main` saja.
-**OIDC subject dengan branch (wajib, sekali).** Subject default GitHub untuk job ber-environment tidak memuat branch. Role AWS hanya percaya subject `repo:nomedcode/CentauriKos:environment:aws-demo:ref:refs/heads/main`, jadi atur template subject repo agar memuat `ref`:
+**OIDC subject dengan branch (wajib, sekali).** Subject default GitHub untuk job ber-environment tidak memuat branch. Role AWS hanya percaya subject `repo:nomedcode@70189601/CentauriKos@1480237325:environment:aws-demo:ref:refs/heads/main`, jadi atur template subject repo agar memuat `ref`:
 
 ```bash
-echo '{"use_default":false,"include_claim_keys":["repo","context","ref"]}' |
+echo '{"use_default":false,"use_immutable_subject":true,"include_claim_keys":["repo","context","ref"]}' |
   gh api -X PUT repos/nomedcode/CentauriKos/actions/oidc/customization/sub --input -
 gh api repos/nomedcode/CentauriKos/actions/oidc/customization/sub   # cek hasilnya
 ```
