@@ -81,7 +81,7 @@ Every schema change after the baseline is a file `backend/database/migrations/NN
 
 Workflow:
 
-1. Add `backend/database/migrations/<next number>_<name>.sql` with the change (prefer additive, backward-compatible steps; see [CONTRIBUTING.md](../CONTRIBUTING.md#4-database-migration)).
+1. Add `backend/database/migrations/<next number>_<name>.sql` with the change (prefer additive, backward-compatible steps).
 2. Update the repository `…Row` interface, mapper and types.
 3. `docker compose restart backend` (or `cd backend && DB_HOST=127.0.0.1 DB_PORT=3307 npm run migrate`) and test.
 4. Optional: `cd backend && npm run test:integration` (uses the compose MySQL root account on 127.0.0.1:3307).

@@ -25,8 +25,7 @@ Lambda runs in two private subnets without internet access (S3 through a gateway
 .
 ├── docker-compose.yml
 ├── .env.example
-├── CONTRIBUTING.md           local workflow, migrations, Lambda and networking rules
-├── .github/                  CODEOWNERS; workflows ci.yml, deploy.yml, destroy.yml
+├── .github/                  workflows ci.yml, deploy.yml, destroy.yml
 ├── infra/
 │   ├── bootstrap/            Terraform, persistent (state bucket, OIDC, deploy role, secrets, budget)
 │   └── application/          Terraform, ephemeral (VPC, Aurora, S3, CloudFront, API, Lambda, monitoring)

@@ -22,7 +22,7 @@ Akun awal (dibuat otomatis):
 
 Data demo (kos dengan foto, booking, dan ulasan) dibuat saat database masih kosong: dari `backend/database/demo/` jika ada (folder privat, tidak masuk git), atau dari fixture `backend/database/fixtures/demo-catalog.json` (12 kos, foto placeholder). Untuk membuat ulang: `docker compose down -v && docker compose up -d`.
 
-Perubahan skema database ditulis sebagai migration di `backend/database/migrations/` dan dijalankan otomatis saat backend start. Panduan kontribusi: [CONTRIBUTING.md](CONTRIBUTING.md).
+Perubahan skema database ditulis sebagai migration di `backend/database/migrations/` dan dijalankan otomatis saat backend start.
 
 ## Pembayaran QRIS (DOKU)
 

@@ -54,11 +54,10 @@ Lapisan lain: aturan branch environment ini dan `if: github.ref == 'refs/heads/m
 **Branch protection / ruleset untuk `main`** (Settings → Rules → Rulesets, atau Branches):
 
 - Require a pull request before merging, minimal 1 approval.
-- Require review from Code Owners.
 - Require status checks: `Backend (typecheck, unit tests, build)`, `Migrations + DB init (MySQL 8.0)`, `Migrations + DB init (MySQL 8.4)`, `Frontend build`, `Terraform + deployment scripts`.
 - Block force pushes, restrict deletions.
 
-Repo ini publik, jadi rulesets dan environment protection tersedia di paket GitHub Free. CODEOWNERS hanya **meminta** review; aturan di atas yang **mewajibkannya**.
+Repo ini publik, jadi rulesets dan environment protection tersedia di paket GitHub Free.
 
 Keamanan workflow: tidak ada `pull_request_target`; CI untuk PR tidak punya `id-token` dan tidak bisa assume role AWS; deploy/destroy hanya `workflow_dispatch` dari `main`.
 
@@ -99,7 +98,7 @@ Database tidak di-rollback otomatis. Untuk kode backend, arahkan alias kembali k
 aws lambda update-alias --function-name centaurikos-api --name live --function-version <PREVIOUS_VERSION>
 ```
 
-Ini aman selama migration bersifat backward-compatible (lihat CONTRIBUTING.md). Frontend: deploy ulang commit sebelumnya (revert di `main`, lalu Deploy).
+Ini aman selama migration bersifat backward-compatible (lihat [panduan migration](setup.md#migrations)). Frontend: deploy ulang commit sebelumnya (revert di `main`, lalu Deploy).
 
 ## 4. Destroy
 
