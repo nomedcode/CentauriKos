@@ -164,4 +164,12 @@ Deploy berhenti sebelum traffic dipindah; versi lama tetap jalan. Lihat log `/aw
 | Integration test migration + init Lambda (MySQL 8.0 dan 8.4) | Lokal: lulus |
 | Bundle `dist/init.mjs` dijalankan end-to-end ke MySQL | Lokal: lulus |
 | `terraform fmt` + `validate` kedua root, ShellCheck, actionlint | Lokal: lulus |
-| Deploy ke AWS, smoke test, alur booking/pembayaran demo/penarikan di cloud, auto-pause Aurora, destroy/redeploy/restore | **Belum diverifikasi** (menunggu akun AWS yang bisa menjalankan Aurora) |
+| Deploy dan smoke test Sydney (`ap-southeast-2`) | Lulus pada 7 Desember 2026. Pencarian publik memuat 40 listing dalam empat batch (12 + 12 + 12 + 4). Semua 207 foto katalog mengembalikan HTTP 200. [Pencarian Sydney](https://d3ovble3idttxm.cloudfront.net/search) |
+| Booking hingga pembayaran demo | Lulus di localhost dengan MySQL 8.4 pada 8 Desember 2026. Pencari mengajukan booking, pemilik menyetujui, dan **Bayar (Demo)** menghasilkan status `paid` pada booking dan pembayaran. |
+| Booking dan pembayaran demo, penarikan, auto-pause Aurora, destroy/redeploy/restore | Menunggu verifikasi di AWS. |
+
+### Impor katalog Sydney
+
+Pada 7 Desember 2026, impor dari `demo.zip` menambahkan 40 listing dan menonaktifkan 12 listing awal sambil mempertahankan 32 booking lama. Impor memakai paket sementara Lambda `centaurikos-db-init`. Setelah verifikasi, maintainer memulihkan kode init sebelumnya.
+
+Kode importer tersimpan di commit lokal `8caf5a2` pada branch `archive/sydney-demo-catalog-import`. Untuk menjalankan impor lagi, siapkan paket init khusus yang memuat `database/demo/kos.json` dan foto di `database/demo/photos/`. Build standar hanya menyalin schema, data wilayah, dan migrasi. [Build Lambda](../backend/build.ts)
