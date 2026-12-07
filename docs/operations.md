@@ -1,0 +1,167 @@
+# Operasional AWS (maintainer)
+
+Siklus hidup infrastruktur: **Bootstrap → Deploy → Pakai → Destroy → Redeploy**. Bootstrap sekali saja; infrastruktur aplikasi boleh dibuat dan dihapus berkali-kali. Arsitektur: [architecture.md](architecture.md) · biaya: [cost-estimation.md](cost-estimation.md) · cara kerja deploy: [deployment.md](deployment.md).
+
+## 1. Bootstrap (sekali)
+
+Prasyarat di mesin maintainer: AWS CLI v2, Terraform ≥ 1.11, Node 26, `zip`, `curl`, dan identity AWS **administrator** di akun target (`aws sts get-caller-identity`).
+
+1. Pastikan region Jakarta aktif di akun (Account → AWS Regions → `ap-southeast-3`). Jika tidak bisa, pakai `AWS_REGION=ap-southeast-1` (Singapore): harga Aurora Serverless v2 sama ($0,20/ACU-jam), latensi ke Indonesia sedikit lebih tinggi.
+2. Jalankan:
+
+   ```bash
+   ALERT_EMAIL=email-kamu@example.com AWS_REGION=ap-southeast-3 scripts/deployment/bootstrap.sh
+   ```
+
+   Run pertama memakai state lokal, lalu memindahkannya ke bucket `centaurikos-tfstate-<account-id>` (key `bootstrap/terraform.tfstate`) dan menghapus salinan lokal. Run berikutnya langsung memakai state di S3. OIDC provider GitHub yang sudah ada di akun dipakai ulang, tidak diimpor.
+3. Konfirmasi email langganan SNS (alarm) yang dikirim ke `ALERT_EMAIL`.
+4. Catat output yang dicetak script, lalu lanjut ke bagian 2.
+
+Yang dibuat bootstrap (persisten, tidak ikut terhapus saat destroy): bucket state (versioning, SSE, HTTPS-only, Block Public Access, `prevent_destroy`), bucket backup, OIDC provider, role `centaurikos-github-deploy`, secret SSM `/centaurikos/demo/*`, topic SNS `centaurikos-alerts`, budget `centaurikos-monthly` ($3/$5/$10 + forecast).
+
+Secret dibuat dengan `ephemeral random_password` + `value_wo`, jadi **tidak tersimpan di state Terraform maupun plan**. Rotasi: naikkan `secrets_version` (mis. `TF_VAR_secrets_version=2`), jalankan bootstrap, lalu Deploy. Deploy mengirim master password baru ke Aurora (versi write-only mengikuti `secrets_version`) dan menyinkronkan password app user. Rotasi JWT secret membuat semua user harus login ulang.
+
+Role deploy hanya boleh membuat role Lambda dengan permissions boundary `centaurikos-lambda-boundary` (log, media `uploads/*`, network interface VPC), sehingga tidak bisa dipakai untuk menaikkan hak akses.
+
+## 2. Konfigurasi GitHub (sekali)
+
+**Repository variables** (Settings → Secrets and variables → Actions → *Variables*, bukan secrets):
+
+| Variable | Nilai |
+| --- | --- |
+| `AWS_REGION` | `region` dari output bootstrap (`ap-southeast-2` untuk Sydney) |
+| `AWS_ACCOUNT_ID` | account ID dari output bootstrap |
+| `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` dari output bootstrap |
+
+Tidak ada AWS access key di GitHub. Workflow memakai OIDC dan kredensial sementara.
+
+**Environment** `aws-demo` (Settings → Environments → New environment):
+
+- *Required reviewers*: maintainer (`nomedcode`). Setiap deploy/destroy menunggu approval.
+- *Deployment branches and tags*: **Selected branches** → `main` saja.
+**OIDC subject dengan branch (wajib, sekali).** Subject default GitHub untuk job ber-environment tidak memuat branch. Role AWS hanya percaya subject `repo:nomedcode@70189601/CentauriKos@1480237325:environment:aws-demo:ref:refs/heads/main`, jadi atur template subject repo agar memuat `ref`:
+
+```bash
+echo '{"use_default":false,"use_immutable_subject":true,"include_claim_keys":["repo","context","ref"]}' |
+  gh api -X PUT repos/nomedcode/CentauriKos/actions/oidc/customization/sub --input -
+gh api repos/nomedcode/CentauriKos/actions/oidc/customization/sub   # cek hasilnya
+```
+
+Tanpa pengaturan ini role tidak bisa di-assume (fail closed). Template berlaku untuk semua job OIDC di repo ini. Format subject `…:ref:refs/heads/main` mengikuti pola dokumentasi GitHub; jika deploy pertama gagal dengan `Not authorized to perform sts:AssumeRoleWithWebIdentity`, cek klaim `sub` sebenarnya di log job dan sesuaikan `infra/bootstrap/iam.tf`.
+
+Lapisan lain: aturan branch environment ini dan `if: github.ref == 'refs/heads/main'` di workflow.
+
+**Branch protection / ruleset untuk `main`** (Settings → Rules → Rulesets, atau Branches):
+
+- Require a pull request before merging, minimal 1 approval.
+- Require status checks: `Backend (typecheck, unit tests, build)`, `Migrations + DB init (MySQL 8.0)`, `Migrations + DB init (MySQL 8.4)`, `Frontend build`, `Terraform + deployment scripts`.
+- Block force pushes, restrict deletions.
+
+Repo ini publik, jadi rulesets dan environment protection tersedia di paket GitHub Free.
+
+Keamanan workflow: tidak ada `pull_request_target`; CI untuk PR tidak punya `id-token` dan tidak bisa assume role AWS; deploy/destroy hanya `workflow_dispatch` dari `main`.
+
+## 3. Deploy
+
+GitHub → Actions → **Deploy** → Run workflow (branch `main`), mode `fresh`. Setujui di environment `aws-demo`.
+
+Urutan yang dijalankan `scripts/deployment/deploy.sh`:
+
+1. Validasi input, cek account ID.
+2. Build backend (`dist/lambda.mjs`, `dist/init.mjs`, `dist/database/`) dan frontend.
+3. `terraform plan -out=tfplan`, lalu `terraform apply tfplan` (persis plan yang sudah dibuat).
+4. Baca secret dari SSM (di-mask di log), set environment dan kode kedua Lambda, publish version baru.
+5. Invoke Lambda init (`centaurikos-db-init`): tunggu Aurora, buat app user (hanya DML), baseline + migration, seed admin & demo. **Jika gagal, rollout berhenti** dan versi lama tetap melayani.
+6. Pindahkan alias `live` API ke version baru.
+7. Upload frontend ke S3 (`assets/` immutable, sisanya `no-cache`), invalidasi `/index.html`.
+8. Smoke test lewat CloudFront, lalu ringkasan (URL, version, perintah rollback) di Job Summary.
+
+Deploy ulang aman: resource sehat tidak dibuat ulang, data database dipertahankan, migration yang sudah jalan dilewati, seed hanya menambah yang belum ada.
+
+Login setelah deploy: admin = `/centaurikos/demo/admin-email` + `/centaurikos/demo/admin-password`; akun demo (`pencari@kost.local`, `pemilik@kost.local`, …) memakai `/centaurikos/demo/demo-password`:
+
+```bash
+aws ssm get-parameter --name /centaurikos/demo/demo-password --with-decryption --query Parameter.Value --output text
+```
+
+Deploy lokal (opsional, butuh role/izin yang sama): `scripts/deployment/deploy.sh` (atau `--plan-only` untuk melihat plan saja).
+
+### Update aplikasi dan infrastruktur
+
+Merge ke `main`, lalu jalankan **Deploy** lagi. Perubahan Terraform, migration baru, backend, dan frontend ikut dalam satu run, dengan urutan di atas (migration selalu sebelum kode baru menerima traffic).
+
+### Rollback aplikasi
+
+Database tidak di-rollback otomatis. Untuk kode backend, arahkan alias kembali ke version sebelumnya (tercantum di Job Summary):
+
+```bash
+aws lambda update-alias --function-name centaurikos-api --name live --function-version <PREVIOUS_VERSION>
+```
+
+Ini aman selama migration bersifat backward-compatible (lihat [panduan migration](setup.md#migrations)). Frontend: deploy ulang commit sebelumnya (revert di `main`, lalu Deploy).
+
+## 4. Destroy
+
+GitHub → Actions → **Destroy**, ketik `destroy centaurikos`, pilih mode:
+
+| Mode | Yang terjadi |
+| --- | --- |
+| `backup` (default) | Snapshot cluster `centaurikos-backup-<stamp>` dibuat dan diverifikasi `available`; media disalin ke `s3://centaurikos-backups-<account>/media/<stamp>/` dan jumlah objek dicocokkan; manifest di `backups/<stamp>.json`. **Baru setelah semua lolos**, infrastruktur aplikasi dihapus. |
+| `clean` | Infrastruktur aplikasi, database, dan media langsung dihapus. Data hilang permanen. |
+
+Tidak pernah dihapus: bucket state & backup, OIDC provider, role deploy, secret SSM, budget, topic SNS. Di akhir, script mengecek sisa resource dan menampilkan snapshot yang masih tersimpan (berbayar).
+
+CloudFront dan network interface Lambda di VPC bisa butuh 15–30 menit untuk dilepas; timeout workflow 120 menit.
+
+## 5. Redeploy
+
+**Fresh:** jalankan **Deploy** mode `fresh`. Database baru, migration lengkap, data demo deterministik, smoke test.
+
+**Restore:** jalankan **Deploy** mode `restore`, isi `snapshot` (mis. `centaurikos-backup-20261207-010000`) dan `media_backup` (mis. `20261207-010000`). Hanya bisa ke environment kosong (setelah destroy). Database dibuat dari snapshot, media disalin balik, migration yang tertunda diterapkan, **tanpa seed demo** (data hasil restore tidak ditimpa).
+
+Setelah redeploy, **URL CloudFront bisa berubah** (tanpa custom domain).
+
+## 6. Monitoring
+
+- Dashboard CloudWatch `centaurikos`: Lambda (invocations, errors, throttles, duration), HTTP API (4xx, 5xx, latency), Aurora (`ServerlessDatabaseCapacity`, `DatabaseConnections`).
+- Alarm ke SNS email: `centaurikos-api-errors`, `centaurikos-api-throttles`, `centaurikos-api-5xx`, `centaurikos-aurora-not-pausing` (Aurora tidak pernah 0 ACU selama 6 jam).
+- Log (retensi 7 hari): `/aws/lambda/centaurikos-api`, `/aws/lambda/centaurikos-db-init`, `/aws/apigateway/centaurikos-api` (tanpa header, jadi token tidak tercatat).
+- Budget alert adalah **notifikasi**, bukan batas pengeluaran.
+
+### Memverifikasi auto-pause
+
+Setelah tidak ada request selama >5 menit, `ServerlessDatabaseCapacity` harus turun ke 0:
+
+```bash
+aws cloudwatch get-metric-statistics --namespace AWS/RDS --metric-name ServerlessDatabaseCapacity \
+  --dimensions Name=DBClusterIdentifier,Value=centaurikos-aurora --statistics Minimum \
+  --start-time "$(date -u -d '-2 hours' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" --period 300
+```
+
+Request berikutnya (mis. `/api/config`) membangunkan Aurora dalam ~15 detik. Jangan klaim auto-pause berfungsi sebelum nilai 0 terlihat.
+
+## 7. Recovery migration gagal
+
+Deploy berhenti sebelum traffic dipindah; versi lama tetap jalan. Lihat log `/aws/lambda/centaurikos-db-init`. Karena DDL MySQL tidak transactional, sebagian statement mungkin sudah diterapkan. Perbaiki dengan **migration baru** yang idempoten atau tambahkan koreksi di PR, lalu deploy lagi. Prosedur detail: [setup.md](setup.md#recovering-from-a-failed-migration).
+
+## 8. Troubleshooting
+
+| Gejala | Penyebab / solusi |
+| --- | --- |
+| Request pertama lambat (~15 s) | Aurora resume dari 0 ACU. Normal. |
+| `Cannot connect to the database as the master user` | Password master di SSM berbeda dari cluster (mis. setelah rotasi tanpa deploy). Deploy ulang setelah bootstrap. |
+| Alarm `aurora-not-pausing` | Ada koneksi terbuka atau polling. Cek `DatabaseConnections`; pastikan tidak ada skrip/monitor yang memanggil API terus-menerus. |
+| Deploy gagal di `terraform apply` karena reserved concurrency | Kuota akun kecil (10). Biarkan `api_reserved_concurrency = null`. |
+| Upload foto gagal (CORS) | URL CloudFront berubah setelah redeploy; deploy ulang (CORS mengikuti distribusi baru). |
+| Destroy lama di subnet/security group | Network interface Lambda masih dilepas AWS; tunggu, jalankan ulang Destroy bila timeout. |
+| `Restore only into an empty environment` | Jalankan Destroy dulu (mode backup jika data masih dibutuhkan). |
+
+## 9. Status verifikasi
+
+| Pengecekan | Status |
+| --- | --- |
+| Unit test backend, typecheck, build | Lokal: lulus |
+| Integration test migration + init Lambda (MySQL 8.0 dan 8.4) | Lokal: lulus |
+| Bundle `dist/init.mjs` dijalankan end-to-end ke MySQL | Lokal: lulus |
+| `terraform fmt` + `validate` kedua root, ShellCheck, actionlint | Lokal: lulus |
+| Deploy ke AWS, smoke test, alur booking/pembayaran demo/penarikan di cloud, auto-pause Aurora, destroy/redeploy/restore | **Belum diverifikasi** (menunggu akun AWS yang bisa menjalankan Aurora) |

@@ -20,7 +20,9 @@ Akun awal (dibuat otomatis):
 - Admin: `ADMIN_EMAIL` / `ADMIN_PASSWORD` di `.env` (default `admin@kost.local` / `admin12345`)
 - Jika `DEMO_MODE=1`: pemilik `pemilik@kost.local` … `pemilik6@kost.local`, pencari `pencari@kost.local` … `pencari16@kost.local`, password `password123`
 
-Data demo (40 kos dengan foto, booking, dan ulasan) dibuat saat database masih kosong dari `backend/database/demo/` (`kos.json` + folder `photos/`). Folder ini tidak masuk git; tanpa folder ini, hanya akun demo yang dibuat. Untuk membuat ulang: `docker compose down -v && docker compose up -d`.
+Data demo (kos dengan foto, booking, dan ulasan) dibuat saat database masih kosong: dari `backend/database/demo/` jika ada (folder privat, tidak masuk git), atau dari fixture `backend/database/fixtures/demo-catalog.json` (12 kos, foto placeholder). Untuk membuat ulang: `docker compose down -v && docker compose up -d`.
+
+Perubahan skema database ditulis sebagai migration di `backend/database/migrations/` dan dijalankan otomatis saat backend start.
 
 ## Pembayaran QRIS (DOKU)
 
@@ -37,4 +39,10 @@ Status pembayaran dicek lewat polling (`payments/reconcile`) dan notifikasi DOKU
 - `backend/database/schema.sql` — skema + data awal (dijalankan saat volume MySQL pertama kali dibuat)
 - `frontend/src/` — React app
 
-Deploy backend ke AWS Lambda + Aurora + S3: [docs/deployment.md](docs/deployment.md)
+## Deploy ke AWS
+
+Serverless (CloudFront + S3 + API Gateway + Lambda + Aurora Serverless v2), Terraform, dan GitHub Actions dengan OIDC. Deploy dan destroy dijalankan manual oleh maintainer; kontributor tidak butuh akses AWS. Pembayaran di deployment memakai **mode demo** (simulasi).
+
+- Arsitektur dan cara kerja: [docs/deployment.md](docs/deployment.md)
+- Runbook (bootstrap, deploy, destroy, restore): [docs/operations.md](docs/operations.md)
+- Estimasi biaya: [docs/cost-estimation.md](docs/cost-estimation.md)

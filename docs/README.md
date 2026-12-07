@@ -10,7 +10,10 @@ Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indone
 | [architecture.md](architecture.md) | Getting the big picture: services, folders, how a request flows |
 | [domain.md](domain.md) | Working on bookings, payments, fees, balances, regions |
 | [backend.md](backend.md) | Adding or changing an endpoint (routes → controller → service → repository); endpoint reference |
-| [deployment.md](deployment.md) | Deploying the backend to AWS Lambda with Aurora MySQL and S3 |
+| [deployment.md](deployment.md) | Understanding the AWS deployment: CloudFront, API Gateway, Lambda, Aurora Serverless v2, Terraform, secrets |
+| [operations.md](operations.md) | Bootstrapping AWS, configuring GitHub, deploying, rolling back, destroying, restoring (Bahasa Indonesia) |
+| [cost-estimation.md](cost-estimation.md) | Monthly AWS cost and what makes it go up (Bahasa Indonesia) |
+| [architecture.drawio](architecture.drawio) | Diagrams: application architecture, CI/CD and infrastructure lifecycle |
 | [frontend.md](frontend.md) | Adding pages, routes, forms, or UI components |
 | [conventions.md](conventions.md) | Code and UI style rules, commits, how to verify changes |
 | [screenshots.md](screenshots.md) | What every main page looks like, per role |
@@ -19,7 +22,8 @@ Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indone
 
 - **Backend:** TypeScript on Node 26 with Hono, mysql2 (raw SQL) and zod, deployed to AWS Lambda. MySQL 8.4 locally, Aurora Serverless v2 (MySQL) in production. JWT bearer auth, S3 presigned uploads.
 - **Frontend:** React 19 + Vite + MUI v9 + React Router v7. Indonesian (Bahasa Indonesia) UI.
-- **Runtime (dev):** everything runs under `docker compose` (db, backend, frontend).
+- **Runtime (dev):** everything runs under `docker compose` (db, backend, frontend). No AWS account needed.
+- **Production:** Terraform (`infra/`) + GitHub Actions (OIDC, manual deploy/destroy). Schema changes are versioned migrations (`backend/database/migrations/`).
 - **Roles:** `owner` (pemilik kos), `seeker` (pencari kos), `admin`.
 
 ## Quick start

@@ -7,4 +7,4 @@ RUN npm ci
 COPY . .
 
 EXPOSE 8080
-CMD ["sh", "-c", "npm run seed && npm run dev"]
+CMD ["sh", "-c", "npm run migrate && npm run seed && npm run dev"]

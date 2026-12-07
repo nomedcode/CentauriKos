@@ -1,0 +1,14 @@
+[
+  { "photos": "fixture-01", "city": "Jakarta Selatan", "district": "Tebet", "type": "putri", "price_monthly": 2500000, "facilities": ["AC", "Kamar Mandi Dalam", "Kasur", "Meja"], "files": ["1.jpg", "2.jpg", "3.jpg"] },
+  { "photos": "fixture-02", "city": "Jakarta Selatan", "district": "Setiabudi", "type": "campur", "price_monthly": 3200000, "facilities": ["AC", "Kamar Mandi Dalam", "Air Panas", "Kasur", "TV"], "files": ["1.jpg", "2.jpg", "3.jpg"] },
+  { "photos": "fixture-03", "city": "Jakarta Pusat", "district": "Kemayoran", "type": "putra", "price_monthly": 1800000, "facilities": ["Kasur", "Meja", "Kipas Angin"], "files": ["1.jpg", "2.jpg"] },
+  { "photos": "fixture-04", "city": "Kota Bandung", "district": "Coblong", "type": "putri", "price_monthly": 1700000, "facilities": ["Kamar Mandi Dalam", "Kasur", "Meja", "Jendela"], "files": ["1.jpg", "2.jpg", "3.jpg"] },
+  { "photos": "fixture-05", "city": "Kota Bandung", "district": "Sukasari", "type": "putra", "price_monthly": 1400000, "facilities": ["Kasur", "Meja", "Kursi"], "files": ["1.jpg", "2.jpg"] },
+  { "photos": "fixture-06", "city": "Kota Yogyakarta", "district": "Gondokusuman", "type": "campur", "price_monthly": 1300000, "facilities": ["Kasur", "Meja", "Kipas Angin", "Kloset Duduk"], "files": ["1.jpg", "2.jpg", "3.jpg"] },
+  { "photos": "fixture-07", "city": "Kabupaten Sleman", "district": "Gamping", "type": "putri", "price_monthly": 1100000, "facilities": ["Kasur", "Meja", "Jendela"], "files": ["1.jpg", "2.jpg"] },
+  { "photos": "fixture-08", "city": "Kota Depok", "district": "Pancoran Mas", "type": "putra", "price_monthly": 1600000, "facilities": ["AC", "Kasur", "Meja", "Shower"], "files": ["1.jpg", "2.jpg", "3.jpg"] },
+  { "photos": "fixture-09", "city": "Kota Surabaya", "district": "Rungkut", "type": "campur", "price_monthly": 1900000, "facilities": ["AC", "Kamar Mandi Dalam", "Kasur", "Kulkas"], "files": ["1.jpg", "2.jpg"] },
+  { "photos": "fixture-10", "city": "Kota Malang", "district": "Klojen", "type": "putri", "price_monthly": 1250000, "facilities": ["Kasur", "Meja", "Kursi", "Cleaning Service"], "files": ["1.jpg", "2.jpg", "3.jpg"] },
+  { "photos": "fixture-11", "city": "Kota Semarang", "district": "Semarang Tengah", "type": "putra", "price_monthly": 1500000, "facilities": ["AC", "Kasur", "Meja"], "files": ["1.jpg", "2.jpg"] },
+  { "photos": "fixture-12", "city": "Kota Tangerang Selatan", "district": "Serpong", "type": "campur", "price_monthly": 2200000, "facilities": ["AC", "Kamar Mandi Dalam", "Air Panas", "Kasur", "Meja"], "files": ["1.jpg", "2.jpg", "3.jpg"] }
+]

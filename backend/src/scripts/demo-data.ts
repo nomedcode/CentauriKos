@@ -10,6 +10,8 @@ import { settingsService } from '#/modules/settings/settings.service.ts'
 import { userRepository } from '#/modules/users/user.repository.ts'
 import { withdrawalService } from '#/modules/withdrawals/withdrawal.service.ts'
 import { getStorage } from '#/storage/storage.ts'
+import fixtureCatalog from '../../database/fixtures/demo-catalog.json' with { type: 'json' }
+import { placeholderPng } from './demo-png.ts'
 import { SeededRandom } from './seeded-random.ts'
 
 /**
@@ -34,8 +36,6 @@ interface DemoRoom {
   units: number
   activeBookings: number
 }
-
-const DEMO_PASSWORD = 'password123'
 
 const OWNERS: [name: string, email: string, bank: string][] = [
   ['Budi Santoso', 'pemilik@kost.local', 'BCA'],
@@ -207,12 +207,14 @@ async function createKos(item: CatalogItem, ownerId: number, name: string, demoD
   }
 
   for (const [order, file] of item.files.entries()) {
+    // Real photos from database/demo when present, otherwise a generated placeholder (committed fixture).
     const source = join(demoDir, 'photos', item.photos, file)
-    if (existsSync(source)) {
-      const key = `uploads/properties/${randomHex(16)}.jpg`
-      await getStorage().put(key, readFileSync(source), 'image/jpeg')
-      await execute('INSERT INTO kos_photos (kos_id, path, sort_order) VALUES (?, ?, ?)', [kosId, '/' + key, order])
-    }
+    const photo = existsSync(source)
+      ? { body: readFileSync(source), extension: 'jpg', contentType: 'image/jpeg' }
+      : { body: placeholderPng(kosId * 10 + order), extension: 'png', contentType: 'image/png' }
+    const key = `uploads/properties/${randomHex(16)}.${photo.extension}`
+    await getStorage().put(key, photo.body, photo.contentType)
+    await execute('INSERT INTO kos_photos (kos_id, path, sort_order) VALUES (?, ?, ?)', [kosId, '/' + key, order])
   }
 
   return kosId
@@ -350,12 +352,16 @@ async function createPaidWithdrawal(ownerId: number): Promise<void> {
   )
 }
 
-export async function seedDemoData(demoDir: string): Promise<void> {
+/**
+ * Uses database/demo/kos.json (private, gitignored) when it exists, otherwise the committed
+ * database/fixtures/demo-catalog.json with generated photos.
+ */
+export async function seedDemoData(demoDir: string, demoPassword: string): Promise<void> {
   const catalogFile = join(demoDir, 'kos.json')
-  const catalog: CatalogItem[] = existsSync(catalogFile) ? JSON.parse(readFileSync(catalogFile, 'utf8')) : []
+  const catalog: CatalogItem[] = existsSync(catalogFile) ? JSON.parse(readFileSync(catalogFile, 'utf8')) : (fixtureCatalog as CatalogItem[])
   const settings = await settingsService.getSettings()
 
-  const { ownerIds, seekerIds } = await createUsers(await hashPassword(DEMO_PASSWORD))
+  const { ownerIds, seekerIds } = await createUsers(await hashPassword(demoPassword))
   const facilityRows = await query<{ id: number; name: string }>('SELECT id, name FROM facilities')
   const facilityIds = new Map(facilityRows.map((facility) => [facility.name, facility.id]))
 
@@ -381,6 +387,6 @@ export async function seedDemoData(demoDir: string): Promise<void> {
 
   console.log(
     `Data demo dibuat: ${catalog.length} kos, ${paidBookings} booking lunas ` +
-      `(pemilik@kost.local / pencari@kost.local, password: ${DEMO_PASSWORD})`,
+      '(pemilik@kost.local / pencari@kost.local, password dari DEMO_PASSWORD)',
   )
 }

@@ -11,7 +11,7 @@
 
 ## Schema changes
 
-Edit `backend/database/schema.sql`, update the `…Row` interface, the `to…()` mapper and the exported type in the affected repository/`*.types.ts` files, apply the matching `ALTER` to your running database, and write the `ALTER` in the commit message or PR so others can apply it. See [setup.md](setup.md#database).
+Add a new migration `backend/database/migrations/NNNN_short_name.sql` (never edit `schema.sql`, the frozen baseline, and never edit a merged migration), then update the `…Row` interface, the `to…()` mapper and the exported type in the affected repository/`*.types.ts` files. Teammates and deployments apply it automatically (`npm run migrate` runs on every backend start and every deploy). See [setup.md](setup.md#migrations).
 
 ## Git
 

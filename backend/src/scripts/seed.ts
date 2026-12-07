@@ -2,12 +2,9 @@ import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { env } from '#/config/env.ts'
 import { isDemoMode } from '#/config/features.ts'
-import { closePool } from '#/db/pool.ts'
-import { execute, queryValue } from '#/db/query.ts'
-import { hashPassword } from '#/helpers/password.ts'
-import { userRepository } from '#/modules/users/user.repository.ts'
-import { seedDemoAvatars } from './demo-avatars.ts'
-import { seedDemoData } from './demo-data.ts'
+import { closePool, usesTls } from '#/db/pool.ts'
+import { queryValue } from '#/db/query.ts'
+import { seedDatabase } from './seed-runner.ts'
 
 /**
  * Prepares the database: creates the admin account and, in demo mode, demo data.
@@ -30,33 +27,23 @@ async function waitForDatabase(): Promise<void> {
   throw new Error('Database tidak dapat dihubungi')
 }
 
-async function ensureAdmin(): Promise<void> {
-  if (await userRepository.hasAdmin()) {
-    return
-  }
-  const email = env.ADMIN_EMAIL.toLowerCase()
-  await execute("INSERT INTO users (role, name, email, phone, password_hash) VALUES ('admin', 'Admin', ?, '-', ?)", [
-    email,
-    await hashPassword(env.ADMIN_PASSWORD),
-  ])
-  console.log(`Admin dibuat: ${email}`)
-}
-
-async function main(): Promise<void> {
-  await waitForDatabase()
-  await ensureAdmin()
-
-  if (isDemoMode()) {
-    const hasKos = (await queryValue('SELECT id FROM kos LIMIT 1')) !== null
-    if (!hasKos) {
-      await seedDemoData(DEMO_DIR)
-    }
-    await seedDemoAvatars(DEMO_DIR)
+/** The defaults are public (README); only a local database may use them. */
+function refuseDefaultPasswordsOnRemoteDatabase(): void {
+  if (usesTls() && (env.ADMIN_PASSWORD === 'admin12345' || env.DEMO_PASSWORD === 'password123')) {
+    throw new Error('Set ADMIN_PASSWORD and DEMO_PASSWORD: the defaults are only allowed on a local database')
   }
 }
 
 try {
-  await main()
+  refuseDefaultPasswordsOnRemoteDatabase()
+  await waitForDatabase()
+  await seedDatabase({
+    adminEmail: env.ADMIN_EMAIL,
+    adminPassword: env.ADMIN_PASSWORD,
+    demo: isDemoMode(),
+    demoPassword: env.DEMO_PASSWORD,
+    demoDir: DEMO_DIR,
+  })
 } finally {
   await closePool()
 }
