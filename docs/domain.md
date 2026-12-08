@@ -2,6 +2,10 @@
 
 ## Roles
 
+![Use case diagram: Pengunjung, Pencari Kos, Pemilik Kos, Admin and DOKU](diagrams/use-case.svg)
+
+Use case list and relations: [use-cases.md](use-cases.md).
+
 | Role | Can |
 | --- | --- |
 | `seeker` (pencari) | Search, favorite, request bookings, pay, cancel unpaid bookings, review paid bookings |
