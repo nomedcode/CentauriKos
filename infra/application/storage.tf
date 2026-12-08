@@ -52,7 +52,10 @@ resource "aws_s3_bucket_cors_configuration" "media" {
   bucket = aws_s3_bucket.media.id
 
   cors_rule {
-    allowed_origins = ["https://${aws_cloudfront_distribution.main.domain_name}"]
+    allowed_origins = concat(
+      ["https://${aws_cloudfront_distribution.main.domain_name}"],
+      [for domain in aws_cloudfront_distribution.main.aliases : "https://${domain}"],
+    )
     allowed_methods = ["POST"]
     allowed_headers = ["*"]
     max_age_seconds = 3600

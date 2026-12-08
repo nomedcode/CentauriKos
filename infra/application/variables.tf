@@ -4,6 +4,28 @@ variable "region" {
   default     = "ap-southeast-3"
 }
 
+variable "custom_domain" {
+  description = "Optional CloudFront hostname, without a scheme or path."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = (var.custom_domain == "") == (var.custom_domain_certificate_arn == "")
+    error_message = "Set both custom_domain and custom_domain_certificate_arn, or leave both empty."
+  }
+
+  validation {
+    condition     = var.custom_domain == "" || can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", var.custom_domain))
+    error_message = "Use a lowercase hostname such as app.example.com, without a wildcard, scheme, or path."
+  }
+}
+
+variable "custom_domain_certificate_arn" {
+  description = "ARN of the issued us-east-1 ACM certificate covering the CloudFront hostname."
+  type        = string
+  default     = ""
+}
+
 variable "restore_snapshot_identifier" {
   description = "Cluster snapshot to create the database from (restore redeployment). Only read when the cluster is created."
   type        = string
