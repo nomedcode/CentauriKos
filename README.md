@@ -5,6 +5,12 @@ Marketplace kos: Pemilik Kos, Pencari Kos, Admin Web. Backend TypeScript (Node 2
 
 Dokumentasi developer: [docs/](docs/README.md)
 
+## Use case
+
+![Diagram use case CentauriKos](docs/diagrams/use-case.svg)
+
+Daftar aktor, use case UC-01–UC-27, dan relasinya: [docs/use-cases.md](docs/use-cases.md).
+
 ## Menjalankan
 
 ```bash
