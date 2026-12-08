@@ -32,7 +32,8 @@ resource "aws_cloudfront_function" "spa_router" {
 }
 
 locals {
-  api_origin_domain = replace(aws_apigatewayv2_api.http.api_endpoint, "https://", "")
+  api_origin_domain     = replace(aws_apigatewayv2_api.http.api_endpoint, "https://", "")
+  custom_domain_enabled = var.custom_domain != ""
 }
 
 resource "aws_cloudfront_distribution" "main" {
@@ -41,6 +42,7 @@ resource "aws_cloudfront_distribution" "main" {
   default_root_object = "index.html"
   price_class         = "PriceClass_200" # includes Indonesia
   http_version        = "http2and3"
+  aliases             = local.custom_domain_enabled ? [var.custom_domain] : []
 
   origin {
     origin_id                = "frontend"
@@ -116,6 +118,9 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = !local.custom_domain_enabled
+    acm_certificate_arn            = local.custom_domain_enabled ? var.custom_domain_certificate_arn : null
+    ssl_support_method             = local.custom_domain_enabled ? "sni-only" : null
+    minimum_protocol_version       = local.custom_domain_enabled ? "TLSv1.2_2021" : null
   }
 }

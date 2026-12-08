@@ -66,6 +66,8 @@ jobs:
           MODE: ${{ inputs.mode }}
           SNAPSHOT: ${{ inputs.snapshot }}
           MEDIA_BACKUP: ${{ inputs.media_backup }}
+          TF_VAR_custom_domain: ${{ vars.CLOUDFRONT_CUSTOM_DOMAIN }}
+          TF_VAR_custom_domain_certificate_arn: ${{ vars.CLOUDFRONT_CERTIFICATE_ARN }}
         run: |
           args=(--mode "$MODE" --auto-approve)
           [[ -z "$SNAPSHOT" ]] || args+=(--snapshot "$SNAPSHOT")
