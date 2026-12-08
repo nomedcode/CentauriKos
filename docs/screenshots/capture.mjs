@@ -29,7 +29,7 @@ await go('/', 1500); await go('/register', 2000); await shot('register')
 
 await as('pencari@kost.local')
 await go('/bookings'); await shot('seeker-bookings')
-await go('/bookings/1'); await shot('booking-detail')
+await go('/bookings/98'); await shot('booking-detail')
 await go('/favorites'); await shot('seeker-favorites')
 
 await as('pemilik@kost.local')
