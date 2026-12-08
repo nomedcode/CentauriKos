@@ -206,6 +206,12 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
+    sid       = "DeleteApplicationNetworkInterfaces"
+    actions   = ["ec2:DeleteNetworkInterface"]
+    resources = ["${local.arn_prefix}:ec2:${local.region}:${local.account_id}:network-interface/*"]
+  }
+
+  statement {
     sid       = "DatabaseRead"
     actions   = ["rds:Describe*", "rds:ListTagsForResource"]
     resources = ["*"]
