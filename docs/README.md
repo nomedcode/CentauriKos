@@ -8,7 +8,7 @@ Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indone
 | --- | --- |
 | [setup.md](setup.md) | Running the stack, demo accounts, resetting or changing the database |
 | [architecture.md](architecture.md) | Getting the big picture: services, folders, how a request flows |
-| [domain.md](domain.md) | Working on bookings, payments, fees, balances, regions |
+| [domain.md](domain.md) | Working on bookings, payments, fees, balances, regions; ERD of the database |
 | [backend.md](backend.md) | Adding or changing an endpoint (routes → controller → service → repository); endpoint reference |
 | [deployment.md](deployment.md) | Understanding the AWS deployment: CloudFront, API Gateway, Lambda, Aurora Serverless v2, Terraform, secrets |
 | [operations.md](operations.md) | Bootstrapping AWS, configuring GitHub, deploying, rolling back, destroying, restoring (Bahasa Indonesia) |

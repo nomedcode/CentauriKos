@@ -18,6 +18,10 @@ Users register as seeker or owner. Admins are created by `npm run seed` only.
 
 Tables and columns are snake_case. Repositories map them to camelCase, so the API and the rest of the code use `priceMonthly` for `price_monthly`.
 
+![Entity relationship diagram of the CentauriKos tables](diagrams/erd.svg)
+
+Generated from `backend/database/schema.sql` by `docs/diagrams/generate_erd.py` (crow's foot notation; header colours follow the use case groups). The `regions` reference table from `regions.sql` is not drawn: `kos.region_code` points at it without a foreign key. Rerun the script after a schema change.
+
 | Table | Notes |
 | --- | --- |
 | `users` | `role`, contact info, `avatar`, bank account fields (owners), `is_active` |
