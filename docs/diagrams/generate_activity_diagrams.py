@@ -82,9 +82,19 @@ class Activity:
     def flow(self, src, dst, guard="", route="auto", via=(), label_at=None):
         self.edges.append(dict(src=src, dst=dst, guard=guard, route=route, via=list(via), label_at=label_at))
 
-    def section(self, col0, col1, caption):
-        """Zoom step for the presentation: columns col0..col1 with one explanatory sentence."""
-        self.sections.append((self.x(col0) - CW / 2, self.x(col1) + CW / 2, caption))
+    def section(self, col0, col1, caption, only=None):
+        """Zoom step for the presentation: the nodes in columns col0..col1 (or just `only`), with one sentence."""
+        x0, x1 = self.x(col0) - CW / 2, self.x(col1) + CW / 2
+        self.sections.append((x0, x1, caption, only))
+
+    def regions(self):
+        """[(x0, y0, x1, y1, caption)] framing each section's nodes, for the presentation's zoom steps."""
+        out = []
+        for x0, x1, caption, only in self.sections:
+            ns = [n for k, n in self.nodes.items() if (k in only if only else x0 <= n["x"] <= x1)]
+            out.append((min(n["x"] - self.half(n, True) for n in ns) - 50, min(n["y"] - self.half(n, False) for n in ns) - 60,
+                        max(n["x"] + self.half(n, True) for n in ns) + 50, max(n["y"] + self.half(n, False) for n in ns) + 50, caption))
+        return out
 
     @property
     def width(self):
@@ -290,14 +300,16 @@ def auth():
     a.flow("m2", "f")
 
     a.section(0, 4, "Pengunjung membuka halaman daftar atau masuk, lalu jalurnya bercabang: belum punya akun mendaftar, sudah punya akun langsung masuk.")
-    a.section(3, 9, "Pendaftaran: pilih peran pencari atau pemilik, isi data akun, lalu sistem memvalidasi data dan menolak email yang sudah terdaftar.")
-    a.section(3, 9, "Login: email dan kata sandi dicek; jika salah pengguna mengulang, jika akun dinonaktifkan admin, login ditolak.")
+    a.section(3, 9, "Pendaftaran: pilih peran pencari atau pemilik, isi data akun, lalu sistem memvalidasi data dan menolak email yang sudah terdaftar.",
+              ["role", "mr", "form", "val", "ok", "save"])
+    a.section(3, 9, "Login: email dan kata sandi dicek; jika salah pengguna mengulang, jika akun dinonaktifkan admin, login ditolak.",
+              ["ml", "cred", "chk", "match", "active", "deny", "f0"])
     a.section(9, 15, "Token JWT disimpan di browser, lalu pengguna diarahkan sesuai peran: pencari tetap di halaman, pemilik dan admin ke console masing-masing.")
     return a
 
 
 def booking():
-    a = Activity("booking", "Sewa & bayar QRIS", ["Pencari Kos", "Sistem", "Pemilik Kos", "DOKU"], single=["Pemilik Kos", "DOKU"])
+    a = Activity("booking", "Sewa & bayar QRIS", ["Pencari Kos", "DOKU", "Sistem", "Pemilik Kos"], single=["Pemilik Kos", "DOKU"])
     P, S, O, D = "Pencari Kos", "Sistem", "Pemilik Kos", "DOKU"
     a.start("s", P, 0)
     a.action("find", P, 1, "Cari & buka\ndetail kos")
@@ -363,11 +375,20 @@ def booking():
     a.flow("expired", "f_exp")
     a.flow("late?", "m2", "masih dalam batas", "hv", label_at=(-110, -14))
 
-    a.section(0, 5, "Pencari membuka kos dan memilih tipe kamar, tanggal mulai, serta durasi; jika belum login, pencari masuk dulu.")
-    a.section(4, 8, "Sistem mengecek tanggal (maksimal 90 hari ke depan), unit yang tersedia, dan booking aktif di kos yang sama, lalu menyimpan booking berstatus pending.")
-    a.section(7, 11, "Pemilik meninjau pengajuan: ditolak menjadi rejected; disetujui jika unit masih ada, dengan batas bayar 24 jam.")
-    a.section(10, 15, "Pencari bisa membatalkan sebelum bayar, atau membayar dengan QRIS dari DOKU.")
-    a.section(15, 21, "Pembayaran dicek lewat notifikasi atau status DOKU: lunas menambah saldo pemilik dan membuka ulasan, lewat batas bayar menjadi expired.")
+    a.section(0, 4, "Pencari membuka kos dan memilih tipe kamar, tanggal mulai, serta durasi; jika belum login, pencari masuk dulu.",
+              ["s", "find", "login?", "login", "m1", "pick"])
+    a.section(4, 7, "Sistem mengecek tanggal (maksimal 90 hari ke depan), unit yang tersedia, dan booking aktif di kos yang sama, lalu menyimpan booking berstatus pending.",
+              ["check", "pass", "create"])
+    a.section(7, 10, "Pemilik meninjau pengajuan: ditolak menjadi rejected; disetujui jika unit masih ada, dengan batas bayar 24 jam.",
+              ["create", "review", "approve?", "rejected", "f_rej", "await"])
+    a.section(10, 12, "Pencari bisa membatalkan selama belum membayar, atau memilih bayar sehingga sistem membuat QRIS.",
+              ["await", "pay?", "cancel", "f_cancel", "qris"])
+    a.section(12, 16, "DOKU menerbitkan kode QR, pencari membayar, lalu DOKU mengirim notifikasi pembayaran ke sistem.",
+              ["qris", "qr", "scan", "notify", "m2"])
+    a.section(16, 20, "Sistem mengecek status pembayaran: lunas menambah saldo pemilik sebesar subtotal, lewat batas bayar menjadi expired, selain itu dicek lagi.",
+              ["m2", "status", "paid?", "paid", "late?", "expired", "f_exp"])
+    a.section(19, 21, "Setelah lunas, pencari bisa memberi ulasan bintang 1–5 sekali untuk booking tersebut.",
+              ["paid", "rate", "f"])
     return a
 
 
@@ -426,7 +447,10 @@ def kos():
     a.flow("visible", "hidden", "tidak", "vh")
     a.flow("hidden", "f2")
 
-    a.section(0, 7, "Wizard kos baru: nama dan tipe, lokasi bertingkat dari provinsi sampai kelurahan, fasilitas, lalu deskripsi; sistem memvalidasi wilayah dan menyimpan kos.")
+    a.section(0, 4, "Wizard kos baru: nama dan tipe, lokasi bertingkat dari provinsi sampai kelurahan, lalu fasilitas dan deskripsi.",
+              ["s", "name", "m0", "loc", "fac"])
+    a.section(4, 7, "Sistem memvalidasi wilayah, kode pos, dan data kos; jika valid, kos disimpan dengan status aktif.",
+              ["fac", "val", "ok", "save"])
     a.section(8, 14, "Foto diunggah langsung dari browser ke S3 dengan presigned POST: maksimal 15 foto, JPG/PNG/WEBP hingga 5 MB, lalu isi file dicek sebelum disimpan.")
     a.section(14, 20, "Pemilik mengatur foto sampul dan menambah tipe kamar; kos aktif yang punya tipe kamar tampil di pencarian.")
     return a
