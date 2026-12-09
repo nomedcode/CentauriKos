@@ -23,11 +23,12 @@ HERE = Path(__file__).resolve().parent
 
 TITLE_H = 76      # title band
 LANE_W = 150      # lane header width
-CW = 210          # column width
-ROW = 92          # vertical distance between rows inside a lane
-LANE_H = 330      # height of a lane with upper/lower rows
-LANE_H1 = 190     # height of a lane with only the middle row
-AW, AH = 178, 66  # action size
+GAP = 14          # horizontal gap between nodes of neighbouring columns
+SMALL = 32        # half width of a column holding only diamonds and circles
+ROW = 80          # vertical distance between rows inside a lane
+LANE_H = 300      # height of a lane with upper/lower rows
+LANE_H1 = 150     # height of a lane with only the middle row
+AW, AH = 170, 64  # action size
 DH = 22           # half diagonal of a decision / merge diamond
 FONT = "'Amazon Ember', Arial, sans-serif"
 
@@ -47,8 +48,27 @@ class Activity:
         self.nodes, self.edges, self.sections = {}, [], []
 
     # geometry ---------------------------------------------------------------------------
+    def halves(self, col):
+        """(left, right) half widths of a column: actions need their width, diamonds and circles little,
+        plus room on the right for the guard label of a flow that leaves a diamond to the right."""
+        left = right = SMALL
+        for key, n in self.nodes.items():
+            if n["col"] != col:
+                continue
+            if n["kind"] == "action":
+                left, right = max(left, AW / 2 + GAP), max(right, AW / 2 + GAP)
+            for e in self.edges:
+                if e["src"] == key and e["guard"] and not e["label_at"]:
+                    (x0, y0), (x1, y1) = self.path(e, raw=True)[:2]
+                    if abs(y0 - y1) < 1 and x1 > x0:
+                        right = max(right, self.half(n, True) + 8 + len(e["guard"]) * 7.4 + 18)
+        return left, right
+
     def x(self, col):
-        return LANE_W + 40 + col * CW + CW / 2
+        x = LANE_W + 30
+        for c in range(int(col)):
+            x += sum(self.halves(c))
+        return x + self.halves(int(col))[0]
 
     def lane_top(self, lane):
         return TITLE_H + sum(self.lane_h[x] for x in self.lanes[:self.lanes.index(lane)])
@@ -61,8 +81,20 @@ class Activity:
         return self.lane_top(lane) + self.lane_h[lane] / 2 + row * ROW
 
     # model ------------------------------------------------------------------------------
-    def node(self, key, kind, lane, col, row=M, text="", ask=""):
-        self.nodes[key] = dict(kind=kind, lane=lane, x=self.x(col), y=self.y(lane, row), text=text, ask=ask)
+    def node(self, key, kind, lane, col, row=M, text="", ask="", ask_below=False):
+        self.nodes[key] = dict(kind=kind, lane=lane, col=col, y=self.y(lane, row), text=text, ask=ask, ask_below=ask_below)
+
+    def place(self):
+        """Fix the x of every node once all nodes and flows are known."""
+        xs = {}
+        for n in self.nodes.values():
+            xs.setdefault(n["col"], None)
+        cols = {c: self.x(c) for c in xs}
+        for n in self.nodes.values():
+            n["x"] = cols[n["col"]]
+        for e in self.edges:
+            e["via_xy"] = [(self.x(c) + (v[2] if len(v) > 2 else 0), v[1]) for v in e["via"] for c in [v[0]]]
+        self.placed = True
 
     def start(self, key, lane, col, row=M):
         self.node(key, "start", lane, col, row)
@@ -73,32 +105,36 @@ class Activity:
     def action(self, key, lane, col, text, row=M):
         self.node(key, "action", lane, col, row, text)
 
-    def decision(self, key, lane, col, ask="", row=M):
-        self.node(key, "decision", lane, col, row, ask=ask)
+    def decision(self, key, lane, col, ask="", row=M, ask_below=False):
+        """ask: the question, drawn above-left of the diamond (below-left with ask_below)."""
+        self.node(key, "decision", lane, col, row, ask=ask, ask_below=ask_below)
 
     def merge(self, key, lane, col, row=M):
         self.node(key, "decision", lane, col, row)
 
     def flow(self, src, dst, guard="", route="auto", via=(), label_at=None):
+        """via: [(col, y) or (col, y, dx)] waypoints; x is the column centre plus dx."""
         self.edges.append(dict(src=src, dst=dst, guard=guard, route=route, via=list(via), label_at=label_at))
 
     def section(self, col0, col1, caption, only=None):
         """Zoom step for the presentation: the nodes in columns col0..col1 (or just `only`), with one sentence."""
-        x0, x1 = self.x(col0) - CW / 2, self.x(col1) + CW / 2
-        self.sections.append((x0, x1, caption, only))
+        self.sections.append((col0, col1, caption, only))
 
     def regions(self):
         """[(x0, y0, x1, y1, caption)] framing each section's nodes, for the presentation's zoom steps."""
+        self.place()
         out = []
-        for x0, x1, caption, only in self.sections:
-            ns = [n for k, n in self.nodes.items() if (k in only if only else x0 <= n["x"] <= x1)]
+        for col0, col1, caption, only in self.sections:
+            ns = [n for k, n in self.nodes.items() if (k in only if only else col0 <= n["col"] <= col1)]
             out.append((min(n["x"] - self.half(n, True) for n in ns) - 50, min(n["y"] - self.half(n, False) for n in ns) - 60,
                         max(n["x"] + self.half(n, True) for n in ns) + 50, max(n["y"] + self.half(n, False) for n in ns) + 50, caption))
         return out
 
     @property
     def width(self):
-        return int(max(n["x"] for n in self.nodes.values()) + CW / 2 + 40)
+        self.place()
+        last = max(n["col"] for n in self.nodes.values())
+        return int(self.x(last) + self.halves(last)[1] + 30)
 
     @property
     def height(self):
@@ -108,9 +144,13 @@ class Activity:
     def half(self, n, horizontal):
         return {"action": AW / 2 if horizontal else AH / 2, "decision": DH, "start": 13, "final": 15}[n["kind"]]
 
-    def path(self, e):
+    def path(self, e, raw=False):
+        """Orthogonal polyline of a flow. raw: before placement, with columns as x (only the direction matters)."""
         a, b = self.nodes[e["src"]], self.nodes[e["dst"]]
-        ax, ay, bx, by = a["x"], a["y"], b["x"], b["y"]
+        if raw:
+            ax, ay, bx, by = a["col"], a["y"], b["col"], b["y"]
+        else:
+            ax, ay, bx, by = a["x"], a["y"], b["x"], b["y"]
         r = e["route"]
         if r == "auto":
             r = "h" if abs(ay - by) < 1 else "v" if abs(ax - bx) < 1 else "hvh"
@@ -121,12 +161,19 @@ class Activity:
         elif r == "vh":
             pts = [(ax, ay), (ax, by), (bx, by)]
         elif r == "hvh":
-            mx = bx - (CW / 2 if bx > ax else -CW / 2)
+            # vertical run on the boundary between the destination column and its neighbour
+            if raw:
+                mx = bx - (0.5 if bx > ax else -0.5)
+            else:
+                lh, rh = self.halves(b["col"])
+                mx = bx - lh if bx > ax else bx + rh
             pts = [(ax, ay), (mx, ay), (mx, by), (bx, by)]
         elif r == "via":
-            pts = [(ax, ay), *e["via"], (bx, by)]
+            pts = [(ax, ay), *([(v[0], v[1]) for v in e["via"]] if raw else e["via_xy"]), (bx, by)]
         else:
             raise ValueError(r)
+        if raw:
+            return pts
         # clip both ends to the node outlines
         (x0, y0), (x1, y1) = pts[0], pts[1]
         if abs(y0 - y1) < 1:
@@ -145,6 +192,7 @@ class Activity:
         return n["x"] - hw, n["y"] - hh, n["x"] + hw, n["y"] + hh
 
     def check(self):
+        self.place()
         problems = []
         paths = {i: self.path(e) for i, e in enumerate(self.edges)}
         for i, e in enumerate(self.edges):
@@ -215,7 +263,8 @@ class Activity:
             elif n["kind"] == "decision":
                 out.append(f'<path d="M{x} {y - DH}L{x + DH} {y}L{x} {y + DH}L{x - DH} {y}z" fill="white" stroke="{INK}" stroke-width="1.8"/>')
                 if n["ask"]:
-                    out.append(self.text(x - DH + 2, y - DH - 8, n["ask"], 14, MUTED, anchor="end", italic=True, halo=True))
+                    ly = y + DH + 24 if n["ask_below"] else y - DH - 24
+                    out.append(self.text(x - 6, ly, n["ask"], 14, MUTED, anchor="end", italic=True, halo=True))
             else:
                 out.append(f'<rect x="{x - AW / 2}" y="{y - AH / 2}" width="{AW}" height="{AH}" rx="16" fill="white" '
                            f'stroke="{color}" stroke-width="2" filter="url(#shadow)"/>' + self.text(x, y, n["text"], 15))
@@ -247,27 +296,27 @@ def auth():
     a.action("role", P, 3, "Pilih peran:\npencari atau pemilik", U)
     a.merge("mr", P, 4, U)
     a.action("form", P, 5, "Isi nama, email,\nHP, kata sandi", U)
-    a.action("val", S, 6, "Validasi peran, email,\nkata sandi ≥ 8,\nemail belum terdaftar", U)
-    a.decision("ok", S, 7, "", U)
-    a.action("save", S, 8, "Simpan akun\n(kata sandi di-hash)", U)
+    a.action("val", S, 5, "Validasi peran, email,\nkata sandi ≥ 8,\nemail belum terdaftar", U)
+    a.decision("ok", S, 6, "", U)
+    a.action("save", S, 7, "Simpan akun\n(kata sandi di-hash)", U)
     # login (lower rows)
     a.merge("ml", P, 3, L)
     a.action("cred", P, 4, "Isi email &\nkata sandi", L)
-    a.action("chk", S, 5, "Cek email &\nkata sandi", L)
-    a.decision("match", S, 6, "", L)
-    a.decision("active", S, 7, "", L)
-    a.action("deny", S, 8, "Tolak: akun\ndinonaktifkan", L)
-    a.final("f0", S, 9, L)
+    a.action("chk", S, 4, "Cek email &\nkata sandi", L)
+    a.decision("match", S, 5, "", L)
+    a.decision("active", S, 6, "", L)
+    a.action("deny", S, 7, "Tolak: akun\ndinonaktifkan", L)
+    a.final("f0", S, 8, L)
     # both paths
-    a.merge("m", S, 9)
-    a.action("token", S, 10, "Terbitkan\ntoken JWT")
-    a.action("store", P, 11, "Simpan token\ndi browser")
-    a.decision("role?", P, 12, "peran?")
-    a.action("seek", P, 13, "Tetap di halaman /\nbuka pencarian", U)
-    a.action("own", P, 13, "Buka console\npemilik")
-    a.action("adm", P, 13, "Buka console\nadmin", L)
-    a.merge("m2", P, 14)
-    a.final("f", P, 15)
+    a.merge("m", S, 8)
+    a.action("token", S, 9, "Terbitkan\ntoken JWT")
+    a.action("store", P, 9, "Simpan token\ndi browser")
+    a.decision("role?", P, 10, "peran?")
+    a.action("seek", P, 11, "Tetap di halaman /\nbuka pencarian", U)
+    a.action("own", P, 11, "Buka console\npemilik")
+    a.action("adm", P, 11, "Buka console\nadmin", L)
+    a.merge("m2", P, 12)
+    a.final("f", P, 13)
 
     a.flow("s", "open")
     a.flow("open", "has")
@@ -277,14 +326,14 @@ def auth():
     a.flow("form", "val")
     a.flow("val", "ok")
     a.flow("ok", "save", "valid")
-    a.flow("ok", "mr", "tidak valid", "via", [(a.x(7), a.lane_top(P) + 26), (a.x(4), a.lane_top(P) + 26)])
+    a.flow("ok", "mr", "tidak valid", "via", [(6, a.lane_top(P) + 22), (4, a.lane_top(P) + 22)])
     a.flow("has", "ml", "sudah", "vh")
     a.flow("ml", "cred")
     a.flow("cred", "chk")
     a.flow("chk", "match")
     a.flow("match", "active", "cocok")
-    a.flow("match", "ml", "salah", "via", [(a.x(6), a.lane_bottom(S) - 24), (a.x(3), a.lane_bottom(S) - 24)])
-    a.flow("active", "m", "aktif", "via", [(a.x(7), a.y(S)), (a.x(9) - 60, a.y(S))])
+    a.flow("match", "ml", "salah", "via", [(5, a.lane_bottom(S) - 20), (3, a.lane_bottom(S) - 20)])
+    a.flow("active", "m", "aktif", "vh")
     a.flow("active", "deny", "nonaktif")
     a.flow("deny", "f0")
     a.flow("save", "m", "", "hv")
@@ -299,12 +348,13 @@ def auth():
     a.flow("adm", "m2", "", "hv")
     a.flow("m2", "f")
 
-    a.section(0, 4, "Pengunjung membuka halaman daftar atau masuk, lalu jalurnya bercabang: belum punya akun mendaftar, sudah punya akun langsung masuk.")
-    a.section(3, 9, "Pendaftaran: pilih peran pencari atau pemilik, isi data akun, lalu sistem memvalidasi data dan menolak email yang sudah terdaftar.",
+    a.section(0, 3, "Pengunjung membuka halaman daftar atau masuk, lalu jalurnya bercabang: belum punya akun mendaftar, sudah punya akun langsung masuk.",
+              ["s", "open", "has", "role", "ml"])
+    a.section(3, 7, "Pendaftaran: pilih peran pencari atau pemilik, isi data akun, lalu sistem memvalidasi data dan menolak email yang sudah terdaftar.",
               ["role", "mr", "form", "val", "ok", "save"])
-    a.section(3, 9, "Login: email dan kata sandi dicek; jika salah pengguna mengulang, jika akun dinonaktifkan admin, login ditolak.",
+    a.section(3, 8, "Login: email dan kata sandi dicek; jika salah pengguna mengulang, jika akun dinonaktifkan admin, login ditolak.",
               ["ml", "cred", "chk", "match", "active", "deny", "f0"])
-    a.section(9, 15, "Token JWT disimpan di browser, lalu pengguna diarahkan sesuai peran: pencari tetap di halaman, pemilik dan admin ke console masing-masing.")
+    a.section(8, 13, "Token JWT disimpan di browser, lalu pengguna diarahkan sesuai peran: pencari tetap di halaman, pemilik dan admin ke console masing-masing.")
     return a
 
 
@@ -313,34 +363,34 @@ def booking():
     P, S, O, D = "Pencari Kos", "Sistem", "Pemilik Kos", "DOKU"
     a.start("s", P, 0)
     a.action("find", P, 1, "Cari & buka\ndetail kos")
-    a.decision("login?", P, 2, "sudah login?")
+    a.decision("login?", P, 2, "sudah login?", ask_below=True)
     a.action("login", P, 2, "Masuk sebagai\npencari", U)
     a.merge("m1", P, 3)
     a.action("pick", P, 4, "Pilih tipe kamar,\ntanggal mulai,\ndurasi 1–12 bulan")
-    a.action("check", S, 5, "Cek tanggal, unit\ntersedia & booking\naktif di kos ini")
-    a.decision("pass", S, 6)
-    a.action("create", S, 7, "Hitung biaya, simpan\nbooking (pending)")
-    a.final("f_rej", S, 8, L)
-    a.action("review", O, 8, "Tinjau pengajuan\nsewa")
-    a.decision("approve?", O, 9, "setujui?")
-    a.action("rejected", S, 9, "Status rejected", L)
-    a.action("await", S, 10, "Cek unit, status\nawaiting_payment,\nbatas bayar 24 jam")
-    a.decision("pay?", P, 11, "bayar?")
-    a.action("cancel", S, 11, "Cek DOKU, lalu\nstatus cancelled", U)
-    a.final("f_cancel", S, 11, L)
-    a.action("qris", S, 12, "Buat QRIS\npembayaran")
-    a.action("qr", D, 13, "Terbitkan\nkode QR")
-    a.action("scan", P, 14, "Scan & bayar\nQRIS")
-    a.action("notify", D, 15, "Kirim notifikasi\npembayaran")
-    a.merge("m2", S, 16)
-    a.action("status", S, 17, "Cek status\npembayaran")
-    a.decision("paid?", S, 18, "lunas?")
-    a.action("paid", S, 19, "Status paid, saldo\npemilik + subtotal")
-    a.action("rate", P, 20, "Beri ulasan\nbintang 1–5\n(opsional)")
-    a.final("f", P, 21)
-    a.decision("late?", S, 18, "", L)
-    a.action("expired", S, 19, "Status expired", L)
-    a.final("f_exp", S, 20, L)
+    a.action("check", S, 4, "Cek tanggal, unit\ntersedia & booking\naktif di kos ini")
+    a.decision("pass", S, 5)
+    a.action("create", S, 6, "Hitung biaya, simpan\nbooking (pending)")
+    a.action("review", O, 6, "Tinjau pengajuan\nsewa")
+    a.decision("approve?", O, 7, "setujui?")
+    a.action("await", S, 7, "Cek unit, status\nawaiting_payment,\nbatas bayar 24 jam")
+    a.action("rejected", S, 8, "Status rejected", L)
+    a.final("f_rej", S, 9, L)
+    a.decision("pay?", P, 8, "bayar?")
+    a.action("cancel", S, 8, "Cek DOKU, lalu\nstatus cancelled", U)
+    a.final("f_cancel", S, 8)
+    a.action("qris", S, 9, "Buat QRIS\npembayaran")
+    a.action("qr", D, 9, "Terbitkan\nkode QR")
+    a.action("scan", P, 9, "Scan & bayar\nQRIS")
+    a.action("notify", D, 10, "Kirim notifikasi\npembayaran")
+    a.merge("m2", S, 10)
+    a.action("status", S, 11, "Cek status\npembayaran")
+    a.decision("paid?", S, 12, "lunas?")
+    a.decision("late?", S, 12, "", L)
+    a.action("paid", S, 13, "Status paid, saldo\npemilik + subtotal")
+    a.action("expired", S, 13, "Status expired", L)
+    a.final("f_exp", S, 14, L)
+    a.action("rate", P, 13, "Beri ulasan\nbintang 1–5\n(opsional)")
+    a.final("f", P, 14)
 
     a.flow("s", "find")
     a.flow("find", "login?")
@@ -351,12 +401,12 @@ def booking():
     a.flow("pick", "check")
     a.flow("check", "pass")
     a.flow("pass", "create", "lolos")
-    a.flow("pass", "m1", "gagal", "via", [(a.x(6), a.y(S, L) + 40), (a.x(3), a.y(S, L) + 40)])
+    a.flow("pass", "m1", "gagal", "via", [(5, a.y(S, L) + 44), (3, a.y(S, L) + 44)])
     a.flow("create", "review")
     a.flow("review", "approve?")
-    a.flow("approve?", "rejected", "tolak")
-    a.flow("rejected", "f_rej")
     a.flow("approve?", "await", "setujui")
+    a.flow("approve?", "rejected", "tolak", "hv")
+    a.flow("rejected", "f_rej")
     a.flow("await", "pay?")
     a.flow("pay?", "cancel", "batal")
     a.flow("cancel", "f_cancel")
@@ -373,21 +423,21 @@ def booking():
     a.flow("paid?", "late?", "belum")
     a.flow("late?", "expired", "lewat batas")
     a.flow("expired", "f_exp")
-    a.flow("late?", "m2", "masih dalam batas", "hv", label_at=(-110, -14))
+    a.flow("late?", "m2", "masih dalam batas", "hv", label_at=(-70, -14))
 
     a.section(0, 4, "Pencari membuka kos dan memilih tipe kamar, tanggal mulai, serta durasi; jika belum login, pencari masuk dulu.",
               ["s", "find", "login?", "login", "m1", "pick"])
-    a.section(4, 7, "Sistem mengecek tanggal (maksimal 90 hari ke depan), unit yang tersedia, dan booking aktif di kos yang sama, lalu menyimpan booking berstatus pending.",
-              ["check", "pass", "create"])
-    a.section(7, 10, "Pemilik meninjau pengajuan: ditolak menjadi rejected; disetujui jika unit masih ada, dengan batas bayar 24 jam.",
+    a.section(4, 6, "Sistem mengecek tanggal (maksimal 90 hari ke depan), unit yang tersedia, dan booking aktif di kos yang sama, lalu menyimpan booking berstatus pending.",
+              ["pick", "check", "pass", "create"])
+    a.section(6, 9, "Pemilik meninjau pengajuan: ditolak menjadi rejected; disetujui jika unit masih ada, dengan batas bayar 24 jam.",
               ["create", "review", "approve?", "rejected", "f_rej", "await"])
-    a.section(10, 12, "Pencari bisa membatalkan selama belum membayar, atau memilih bayar sehingga sistem membuat QRIS.",
+    a.section(7, 9, "Pencari bisa membatalkan selama belum membayar, atau memilih bayar sehingga sistem membuat QRIS.",
               ["await", "pay?", "cancel", "f_cancel", "qris"])
-    a.section(12, 16, "DOKU menerbitkan kode QR, pencari membayar, lalu DOKU mengirim notifikasi pembayaran ke sistem.",
+    a.section(9, 10, "DOKU menerbitkan kode QR, pencari membayar, lalu DOKU mengirim notifikasi pembayaran ke sistem.",
               ["qris", "qr", "scan", "notify", "m2"])
-    a.section(16, 20, "Sistem mengecek status pembayaran: lunas menambah saldo pemilik sebesar subtotal, lewat batas bayar menjadi expired, selain itu dicek lagi.",
+    a.section(10, 14, "Sistem mengecek status pembayaran: lunas menambah saldo pemilik sebesar subtotal, lewat batas bayar menjadi expired, selain itu dicek lagi.",
               ["m2", "status", "paid?", "paid", "late?", "expired", "f_exp"])
-    a.section(19, 21, "Setelah lunas, pencari bisa memberi ulasan bintang 1–5 sekali untuk booking tersebut.",
+    a.section(13, 14, "Setelah lunas, pencari bisa memberi ulasan bintang 1–5 sekali untuk booking tersebut.",
               ["paid", "rate", "f"])
     return a
 
@@ -400,25 +450,26 @@ def kos():
     a.merge("m0", P, 2)
     a.action("loc", P, 3, "Pilih provinsi →\nkelurahan & isi\nalamat")
     a.action("fac", P, 4, "Pilih fasilitas &\ntulis deskripsi")
-    a.action("val", S, 5, "Validasi wilayah,\nkode pos & data kos")
-    a.decision("ok", S, 6)
-    a.action("save", S, 7, "Simpan kos\n(status aktif)")
-    a.merge("m1", P, 8)
-    a.action("pick", P, 9, "Pilih foto")
-    a.action("presign", S, 10, "Cek jumlah, tipe &\nukuran foto")
-    a.decision("allowed", S, 11)
-    a.action("deny", S, 11, "Tolak unggahan", L)
-    a.action("upload", B, 12, "Terima file lewat\npresigned POST")
-    a.action("confirm", S, 13, "Cek isi file,\nsimpan foto")
-    a.decision("more", P, 14, "foto lagi?")
-    a.action("order", P, 15, "Atur urutan &\nfoto sampul")
-    a.action("room", P, 16, "Tambah tipe kamar:\nharga, unit, ukuran")
-    a.action("saveroom", S, 17, "Simpan tipe kamar")
-    a.decision("visible", S, 18, "kos aktif?")
-    a.action("listed", S, 19, "Kos tampil di\npencarian")
-    a.final("f", S, 20)
-    a.action("hidden", S, 19, "Belum tampil\n(aktifkan kos)", L)
-    a.final("f2", S, 20, L)
+    a.action("val", S, 4, "Validasi wilayah,\nkode pos & data kos")
+    a.decision("ok", S, 5)
+    a.action("save", S, 6, "Simpan kos\n(status aktif)")
+    a.merge("m1", P, 6)
+    a.action("pick", P, 7, "Pilih foto")
+    a.action("presign", S, 7, "Cek jumlah, tipe &\nukuran foto")
+    a.decision("allowed", S, 8)
+    a.action("deny", S, 8, "Tolak unggahan", U)
+    a.action("upload", B, 8, "Terima file lewat\npresigned POST")
+    a.action("confirm", S, 9, "Cek isi file,\nsimpan foto")
+    a.merge("m3", P, 9)
+    a.decision("more", P, 10, "foto lagi?")
+    a.action("order", P, 11, "Atur urutan &\nfoto sampul")
+    a.action("room", P, 12, "Tambah tipe kamar:\nharga, unit, ukuran")
+    a.action("saveroom", S, 12, "Simpan tipe kamar")
+    a.decision("visible", S, 13, "kos aktif?")
+    a.action("listed", S, 14, "Kos tampil di\npencarian")
+    a.final("f", S, 15)
+    a.action("hidden", S, 14, "Belum tampil\n(aktifkan kos)", L)
+    a.final("f2", S, 15, L)
 
     a.flow("s", "name")
     a.flow("name", "m0")
@@ -427,17 +478,18 @@ def kos():
     a.flow("fac", "val")
     a.flow("val", "ok")
     a.flow("ok", "save", "valid")
-    a.flow("ok", "m0", "tidak valid", "via", [(a.x(6), a.y(S, L) + 40), (a.x(2), a.y(S, L) + 40)])
+    a.flow("ok", "m0", "tidak valid", "via", [(5, a.y(S, L) + 44), (2, a.y(S, L) + 44)])
     a.flow("save", "m1")
     a.flow("m1", "pick")
     a.flow("pick", "presign")
     a.flow("presign", "allowed")
-    a.flow("allowed", "upload", "≤ 15 foto, JPG/PNG/WEBP ≤ 5 MB", "hv")
+    a.flow("allowed", "upload", "diterima")
     a.flow("allowed", "deny", "ditolak")
-    a.flow("deny", "m1", "", "via", [(a.x(8), a.y(S, L))])
+    a.flow("deny", "m3", "", "via", [(8, a.y(P, U)), (9, a.y(P, U))])
     a.flow("upload", "confirm")
-    a.flow("confirm", "more")
-    a.flow("more", "m1", "ya", "via", [(a.x(14), a.y(P, U)), (a.x(8), a.y(P, U))])
+    a.flow("confirm", "m3")
+    a.flow("m3", "more")
+    a.flow("more", "m1", "ya", "via", [(10, a.lane_top(P) + 22), (6, a.lane_top(P) + 22)])
     a.flow("more", "order", "tidak")
     a.flow("order", "room")
     a.flow("room", "saveroom")
@@ -449,10 +501,10 @@ def kos():
 
     a.section(0, 4, "Wizard kos baru: nama dan tipe, lokasi bertingkat dari provinsi sampai kelurahan, lalu fasilitas dan deskripsi.",
               ["s", "name", "m0", "loc", "fac"])
-    a.section(4, 7, "Sistem memvalidasi wilayah, kode pos, dan data kos; jika valid, kos disimpan dengan status aktif.",
-              ["fac", "val", "ok", "save"])
-    a.section(8, 14, "Foto diunggah langsung dari browser ke S3 dengan presigned POST: maksimal 15 foto, JPG/PNG/WEBP hingga 5 MB, lalu isi file dicek sebelum disimpan.")
-    a.section(14, 20, "Pemilik mengatur foto sampul dan menambah tipe kamar; kos aktif yang punya tipe kamar tampil di pencarian.")
+    a.section(4, 6, "Sistem memvalidasi wilayah, kode pos, dan data kos; jika valid, kos disimpan dengan status aktif.",
+              ["fac", "val", "ok", "save", "m1"])
+    a.section(6, 10, "Foto diunggah langsung dari browser ke S3 dengan presigned POST: maksimal 15 foto, JPG/PNG/WEBP hingga 5 MB, lalu isi file dicek sebelum disimpan.")
+    a.section(10, 15, "Pemilik mengatur foto sampul dan menambah tipe kamar; kos aktif yang punya tipe kamar tampil di pencarian.")
     return a
 
 
@@ -461,51 +513,51 @@ def withdrawal():
     P, S, A = "Pemilik Kos", "Sistem", "Admin"
     a.start("s", P, 0)
     a.action("open", P, 1, "Buka Saldo &\nPenarikan")
-    a.action("balance", S, 2, "Hitung saldo: sewa\nlunas − penarikan")
-    a.decision("bank?", S, 3, "rekening ada?")
-    a.action("bank", P, 3, "Isi rekening bank")
-    a.action("savebank", S, 4, "Simpan rekening", U)
-    a.merge("m1", S, 5)
-    a.merge("m2", P, 6)
-    a.action("amount", P, 7, "Isi jumlah\npenarikan")
-    a.action("check", S, 8, "Cek ≥ minimal &\n≤ saldo")
-    a.decision("ok", S, 9)
-    a.action("request", S, 10, "Catat penarikan\n(requested)")
-    a.action("transfer", A, 11, "Transfer manual\nke rekening pemilik")
-    a.decision("done?", A, 12, "berhasil?")
-    a.action("mark", A, 13, "Tandai selesai +\nno. referensi", U)
-    a.action("reject", A, 13, "Tolak + isi\nalasan", L)
-    a.action("paid", S, 14, "Status paid", U)
-    a.action("rejected", S, 14, "Status rejected,\nsaldo kembali", L)
-    a.merge("m3", S, 15)
-    a.final("f", S, 16)
+    a.action("balance", S, 1, "Hitung saldo: sewa\nlunas − penarikan")
+    a.decision("bank?", S, 2, "rekening ada?")
+    a.action("bank", P, 2, "Isi rekening bank")
+    a.action("savebank", S, 3, "Simpan rekening", U)
+    a.merge("m1", S, 3)
+    a.merge("m2", P, 4)
+    a.action("amount", P, 5, "Isi jumlah\npenarikan")
+    a.action("check", S, 5, "Cek ≥ minimal &\n≤ saldo")
+    a.decision("ok", S, 6)
+    a.action("request", S, 7, "Catat penarikan\n(requested)")
+    a.action("transfer", A, 7, "Transfer manual\nke rekening pemilik")
+    a.decision("done?", A, 8, "berhasil?")
+    a.action("mark", A, 9, "Tandai selesai +\nno. referensi", U)
+    a.action("reject", A, 9, "Tolak + isi\nalasan", L)
+    a.action("paid", S, 9, "Status paid")
+    a.action("rejected", S, 10, "Status rejected,\nsaldo kembali", L)
+    a.merge("m3", S, 10)
+    a.final("f", S, 11)
 
     a.flow("s", "open")
     a.flow("open", "balance")
     a.flow("balance", "bank?")
     a.flow("bank?", "bank", "belum")
     a.flow("bank", "savebank")
-    a.flow("savebank", "m1", "", "hv")
+    a.flow("savebank", "m1")
     a.flow("bank?", "m1", "sudah")
     a.flow("m1", "m2")
     a.flow("m2", "amount")
     a.flow("amount", "check")
     a.flow("check", "ok")
     a.flow("ok", "request", "valid")
-    a.flow("ok", "m2", "tidak", "via", [(a.x(9), a.y(S, L) + 40), (a.x(6), a.y(S, L) + 40)])
+    a.flow("ok", "m2", "tidak", "via", [(6, a.y(S, L) + 44), (4, a.y(S, L) + 44)])
     a.flow("request", "transfer")
     a.flow("transfer", "done?")
     a.flow("done?", "mark", "ya", "vh")
     a.flow("done?", "reject", "gagal", "vh")
     a.flow("mark", "paid")
     a.flow("reject", "rejected", "", "hv")
-    a.flow("paid", "m3", "", "hv")
-    a.flow("rejected", "m3", "", "hv")
+    a.flow("paid", "m3")
+    a.flow("rejected", "m3")
     a.flow("m3", "f")
 
-    a.section(0, 5, "Sistem menghitung saldo pemilik dari sewa yang lunas dikurangi penarikan; jika rekening bank belum ada, pemilik mengisinya dulu.")
-    a.section(5, 10, "Jumlah penarikan harus minimal Rp50.000 (diatur admin) dan tidak melebihi saldo, lalu dicatat sebagai requested.")
-    a.section(10, 16, "Admin mentransfer manual: berhasil ditandai paid dengan nomor referensi, gagal ditolak dengan alasan dan saldo kembali.")
+    a.section(0, 3, "Sistem menghitung saldo pemilik dari sewa yang lunas dikurangi penarikan; jika rekening bank belum ada, pemilik mengisinya dulu.")
+    a.section(3, 7, "Jumlah penarikan harus minimal Rp50.000 (diatur admin) dan tidak melebihi saldo, lalu dicatat sebagai requested.")
+    a.section(7, 11, "Admin mentransfer manual: berhasil ditandai paid dengan nomor referensi, gagal ditolak dengan alasan dan saldo kembali.")
     return a
 
 
