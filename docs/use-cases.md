@@ -8,6 +8,8 @@ Notasi UML 2.5. Warna oval menandai kelompok use case (Jelajahi kos, Akun, Sewa 
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1600,1560 --screenshot=docs/diagrams/use-case.png "file://$PWD/docs/diagrams/use-case.svg"
 ```
 
+Alur langkah demi langkah untuk use case utama ada di [activity-diagrams.md](activity-diagrams.md).
+
 ## Aktor
 
 | Aktor | Jenis | Keterangan |

@@ -15,6 +15,7 @@ Centauri Kos is a marketplace for monthly kos (boarding house) rentals in Indone
 | [cost-estimation.md](cost-estimation.md) | Monthly AWS cost and what makes it go up (Bahasa Indonesia) |
 | [architecture.drawio](architecture.drawio) | Diagrams: application architecture, CI/CD and infrastructure lifecycle |
 | [use-cases.md](use-cases.md) | UML use case diagram, actors, and the UC-01…UC-27 list with endpoints (Bahasa Indonesia) |
+| [activity-diagrams.md](activity-diagrams.md) | UML activity diagrams: registration & login, booking & QRIS payment, kos management, withdrawals (Bahasa Indonesia) |
 | [abstraction.md](abstraction.md) | Project abstract for the course report: background, goals, planned features, technology (Bahasa Indonesia) |
 | [frontend.md](frontend.md) | Adding pages, routes, forms, or UI components |
 | [conventions.md](conventions.md) | Code and UI style rules, commits, how to verify changes |
