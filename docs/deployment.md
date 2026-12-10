@@ -21,16 +21,18 @@ Lambda (private subnets, 2 AZs, no internet) ──3306/TLS──► Aurora Serv
 | Database | Aurora MySQL 3.08+ (MySQL 8.0 compatible), `db.serverless`, one writer | Aurora Standard storage, encrypted, `require_secure_transport=ON`, backup retention 1 day, not public. |
 | Frontend | S3 + CloudFront | Hashed `assets/` cached for a year; `index.html` revalidated and invalidated on deploy. |
 | Uploads | S3 media bucket | Browser uploads directly (presigned POST, 10 min, 5 MB, content type locked). Served at `/uploads/*`. |
-| Monitoring | CloudWatch dashboard `centaurikos`, 4 alarms → SNS email | Logs kept 7 days. |
+| Monitoring | CloudWatch dashboard `centaurikos<suffix>`, 4 alarms → SNS email | Logs kept 7 days. |
 
 ## Terraform layout
 
-Two roots with separate state in one S3 bucket (`centaurikos-tfstate-<account>`, native lockfile, versioned):
+Two roots with separate state in one S3 bucket (`centaurikos-tfstate-<account><suffix>`, native lockfile, versioned):
 
 - `infra/bootstrap` (persistent, applied once from a maintainer's machine): state and backup buckets, GitHub OIDC provider (reused if the account has one), deploy role, SSM secrets, alert topic, budget.
 - `infra/application` (ephemeral, applied by `deploy.sh`, destroyed by `destroy.sh`): VPC, subnets, route table, S3 gateway endpoint, security groups, Aurora, buckets, CloudFront, HTTP API, both Lambdas and their roles, log groups, dashboard, alarms.
 
 All resources carry `Project=CentauriKos`, `Environment=demo`, `ManagedBy=Terraform`. Providers are pinned (`aws ~> 6.75`) and `.terraform.lock.hcl` is committed for Linux, macOS and Windows.
+
+`<suffix>` is `NAME_SUFFIX` (Terraform `name_suffix`): empty for the original stack, or something like `-jkt` so a second stack in another region can share the account. It is appended to the bucket, IAM role and policy names and the other account-wide names. See [operations.md](operations.md#stack-kedua-di-region-lain).
 
 ## Release ownership
 

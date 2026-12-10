@@ -60,6 +60,7 @@ fi
 
 log "Done. Set these GitHub repository variables (Settings > Secrets and variables > Actions > Variables):"
 printf '  AWS_REGION=%s\n' "$AWS_REGION"
+[[ -z "$NAME_SUFFIX" ]] || printf '  NAME_SUFFIX=%s\n' "$NAME_SUFFIX"
 printf '  AWS_ACCOUNT_ID=%s\n' "$(terraform -chdir="$BOOTSTRAP_DIR" output -raw account_id)"
 printf '  AWS_DEPLOY_ROLE_ARN=%s\n' "$(terraform -chdir="$BOOTSTRAP_DIR" output -raw deploy_role_arn)"
 log "Confirm the SNS subscription email sent to $ALERT_EMAIL."

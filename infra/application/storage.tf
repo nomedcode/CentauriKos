@@ -1,12 +1,12 @@
 # Two private buckets. Both are ephemeral: force_destroy lets "terraform destroy" empty them
 # (scripts/deployment/destroy.sh copies media to the backup bucket first in "backup" mode).
 resource "aws_s3_bucket" "frontend" {
-  bucket        = "${local.name}-frontend-${local.account_id}"
+  bucket        = "${local.name}-frontend-${local.account_id}${var.name_suffix}"
   force_destroy = true
 }
 
 resource "aws_s3_bucket" "media" {
-  bucket        = "${local.name}-media-${local.account_id}"
+  bucket        = "${local.name}-media-${local.account_id}${var.name_suffix}"
   force_destroy = true
 }
 

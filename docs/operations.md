@@ -13,15 +13,29 @@ Prasyarat di mesin maintainer: AWS CLI v2, Terraform ≥ 1.11, Node 26, `zip`, `
    ALERT_EMAIL=email-kamu@example.com AWS_REGION=ap-southeast-3 scripts/deployment/bootstrap.sh
    ```
 
-   Run pertama memakai state lokal, lalu memindahkannya ke bucket `centaurikos-tfstate-<account-id>` (key `bootstrap/terraform.tfstate`) dan menghapus salinan lokal. Run berikutnya langsung memakai state di S3. OIDC provider GitHub yang sudah ada di akun dipakai ulang, tidak diimpor.
+   Run pertama memakai state lokal, lalu memindahkannya ke bucket `centaurikos-tfstate-<account-id><suffix>` (key `bootstrap/terraform.tfstate`) dan menghapus salinan lokal. Run berikutnya langsung memakai state di S3. OIDC provider GitHub yang sudah ada di akun dipakai ulang, tidak diimpor.
 3. Konfirmasi email langganan SNS (alarm) yang dikirim ke `ALERT_EMAIL`.
 4. Catat output yang dicetak script, lalu lanjut ke bagian 2.
 
-Yang dibuat bootstrap (persisten, tidak ikut terhapus saat destroy): bucket state (versioning, SSE, HTTPS-only, Block Public Access, `prevent_destroy`), bucket backup, OIDC provider, role `centaurikos-github-deploy`, secret SSM `/centaurikos/demo/*`, topic SNS `centaurikos-alerts`, budget `centaurikos-monthly` ($3/$5/$10 + forecast).
+Yang dibuat bootstrap (persisten, tidak ikut terhapus saat destroy): bucket state (versioning, SSE, HTTPS-only, Block Public Access, `prevent_destroy`), bucket backup, OIDC provider, role `centaurikos-github-deploy<suffix>`, secret SSM `/centaurikos/demo/*`, topic SNS `centaurikos-alerts`, budget `centaurikos-monthly<suffix>` ($3/$5/$10 + forecast). `<suffix>` adalah nilai `NAME_SUFFIX`, kosong untuk stack pertama (lihat [Stack kedua di region lain](#stack-kedua-di-region-lain)).
 
 Secret dibuat dengan `ephemeral random_password` + `value_wo`, jadi **tidak tersimpan di state Terraform maupun plan**. Rotasi: naikkan `secrets_version` (mis. `TF_VAR_secrets_version=2`), jalankan bootstrap, lalu Deploy. Deploy mengirim master password baru ke Aurora (versi write-only mengikuti `secrets_version`) dan menyinkronkan password app user. Rotasi JWT secret membuat semua user harus login ulang.
 
-Role deploy hanya boleh membuat role Lambda dengan permissions boundary `centaurikos-lambda-boundary` (log, media `uploads/*`, network interface VPC), sehingga tidak bisa dipakai untuk menaikkan hak akses.
+Role deploy hanya boleh membuat role Lambda dengan permissions boundary `centaurikos-lambda-boundary<suffix>` (log, media `uploads/*`, network interface VPC), sehingga tidak bisa dipakai untuk menaikkan hak akses.
+
+### Stack kedua di region lain
+
+Stack kedua (mis. Jakarta di samping Sydney) bisa hidup di akun AWS yang sama. Isi `NAME_SUFFIX` (tanda `-` lalu 1–8 huruf kecil/angka, mis. `-jkt`) dan pakai region yang **berbeda**:
+
+```bash
+NAME_SUFFIX=-jkt ALERT_EMAIL=email-kamu@example.com AWS_REGION=ap-southeast-3 scripts/deployment/bootstrap.sh
+```
+
+- Suffix ditempel di nama yang berlaku se-akun: bucket state, backup, frontend, dan media; role deploy dan role Lambda; permissions boundary; budget; OAC, CloudFront Function, dan comment distribusi; dashboard. Nama regional (Lambda, Aurora, alarm, log group, SSM, SNS) tidak berubah.
+- `NAME_SUFFIX` yang sama wajib dipakai di setiap `bootstrap.sh`, `deploy.sh`, dan `destroy.sh` untuk stack itu. Kosong = stack pertama. Jangan ganti suffix pada stack yang sudah ada.
+- GitHub Actions menunjuk satu stack pada satu waktu: ganti `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, dan `NAME_SUFFIX` bersamaan, atau jalankan script secara lokal. Variable `CLOUDFRONT_CUSTOM_DOMAIN` dan `CLOUDFRONT_CERTIFICATE_ARN` juga ikut: kosongkan (hapus) selama domain masih dipakai stack lain. Saat kembali ke stack pertama, hapus `NAME_SUFFIX`.
+- Custom domain tidak bisa dipasang di dua distribusi CloudFront sekaligus.
+- Budget kedua menghitung biaya seluruh akun, sama seperti yang pertama, jadi alert-nya ganda.
 
 ## 2. Konfigurasi GitHub (sekali)
 
@@ -32,6 +46,9 @@ Role deploy hanya boleh membuat role Lambda dengan permissions boundary `centaur
 | `AWS_REGION` | `region` dari output bootstrap (`ap-southeast-2` untuk Sydney) |
 | `AWS_ACCOUNT_ID` | account ID dari output bootstrap |
 | `AWS_DEPLOY_ROLE_ARN` | `deploy_role_arn` dari output bootstrap |
+| `NAME_SUFFIX` | suffix dari output bootstrap; tidak perlu dibuat untuk stack pertama |
+
+Variable environment `aws-demo` mengalahkan variable repository. Jika variable di atas juga dibuat di environment, atur `NAME_SUFFIX` di tempat yang sama.
 
 Tidak ada AWS access key di GitHub. Workflow memakai OIDC dan kredensial sementara.
 
@@ -106,7 +123,7 @@ GitHub → Actions → **Destroy**, ketik `destroy centaurikos`, pilih mode:
 
 | Mode | Yang terjadi |
 | --- | --- |
-| `backup` (default) | Snapshot cluster `centaurikos-backup-<stamp>` dibuat dan diverifikasi `available`; media disalin ke `s3://centaurikos-backups-<account>/media/<stamp>/` dan jumlah objek dicocokkan; manifest di `backups/<stamp>.json`. **Baru setelah semua lolos**, infrastruktur aplikasi dihapus. |
+| `backup` (default) | Snapshot cluster `centaurikos-backup-<stamp>` dibuat dan diverifikasi `available`; media disalin ke `s3://centaurikos-backups-<account><suffix>/media/<stamp>/` dan jumlah objek dicocokkan; manifest di `backups/<stamp>.json`. **Baru setelah semua lolos**, infrastruktur aplikasi dihapus. |
 | `clean` | Infrastruktur aplikasi, database, dan media langsung dihapus. Data hilang permanen. |
 
 Tidak pernah dihapus: bucket state & backup, OIDC provider, role deploy, secret SSM, budget, topic SNS. Di akhir, script mengecek sisa resource dan menampilkan snapshot yang masih tersimpan (berbayar).
@@ -123,7 +140,7 @@ Setelah redeploy, **URL CloudFront bisa berubah** (tanpa custom domain).
 
 ## 6. Monitoring
 
-- Dashboard CloudWatch `centaurikos`: Lambda (invocations, errors, throttles, duration), HTTP API (4xx, 5xx, latency), Aurora (`ServerlessDatabaseCapacity`, `DatabaseConnections`).
+- Dashboard CloudWatch `centaurikos<suffix>`: Lambda (invocations, errors, throttles, duration), HTTP API (4xx, 5xx, latency), Aurora (`ServerlessDatabaseCapacity`, `DatabaseConnections`).
 - Alarm ke SNS email: `centaurikos-api-errors`, `centaurikos-api-throttles`, `centaurikos-api-5xx`, `centaurikos-aurora-not-pausing` (Aurora tidak pernah 0 ACU selama 6 jam).
 - Log (retensi 7 hari): `/aws/lambda/centaurikos-api`, `/aws/lambda/centaurikos-db-init`, `/aws/apigateway/centaurikos-api` (tanpa header, jadi token tidak tercatat).
 - Budget alert adalah **notifikasi**, bukan batas pengeluaran.

@@ -14,6 +14,8 @@ export AWS_PAGER=""
 export TF_IN_AUTOMATION=1
 export TF_INPUT=0
 export TF_VAR_region="$AWS_REGION"
+export NAME_SUFFIX="${NAME_SUFFIX:-}"
+export TF_VAR_name_suffix="$NAME_SUFFIX"
 
 log() { printf '\n==> %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -27,7 +29,7 @@ require_tools() {
 
 account_id() { aws sts get-caller-identity --query Account --output text; }
 
-state_bucket() { printf 'centaurikos-tfstate-%s' "$(account_id)"; }
+state_bucket() { printf 'centaurikos-tfstate-%s%s' "$(account_id)" "$NAME_SUFFIX"; }
 
 # Fails unless the credentials belong to EXPECTED_ACCOUNT_ID (when set).
 verify_account() {
@@ -36,7 +38,7 @@ verify_account() {
   if [[ -n "${EXPECTED_ACCOUNT_ID:-}" && "$actual" != "$EXPECTED_ACCOUNT_ID" ]]; then
     fail "AWS account is $actual, expected $EXPECTED_ACCOUNT_ID"
   fi
-  log "AWS account $actual, region $AWS_REGION"
+  log "AWS account $actual, region $AWS_REGION${NAME_SUFFIX:+, name suffix $NAME_SUFFIX}"
 }
 
 # Reads an SSM parameter into the variable named $1 without printing it; masks it in GitHub Actions logs.

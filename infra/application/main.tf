@@ -15,7 +15,7 @@ data "terraform_remote_state" "bootstrap" {
   backend = "s3"
 
   config = {
-    bucket = "centaurikos-tfstate-${local.account_id}"
+    bucket = "centaurikos-tfstate-${local.account_id}${var.name_suffix}"
     key    = "bootstrap/terraform.tfstate"
     region = var.region
   }

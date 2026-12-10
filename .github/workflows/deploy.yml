@@ -43,6 +43,7 @@ jobs:
       id-token: write
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
+      NAME_SUFFIX: ${{ vars.NAME_SUFFIX }}
       EXPECTED_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

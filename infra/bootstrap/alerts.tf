@@ -11,7 +11,7 @@ resource "aws_sns_topic_subscription" "alerts_email" {
 
 # Budgets alert after the fact; they are not a spending limit.
 resource "aws_budgets_budget" "monthly" {
-  name         = "centaurikos-monthly"
+  name         = "centaurikos-monthly${var.name_suffix}"
   budget_type  = "COST"
   limit_amount = format("%.2f", var.budget_limit_usd)
   limit_unit   = "USD"

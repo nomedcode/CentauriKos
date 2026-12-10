@@ -1,5 +1,5 @@
 locals {
-  deploy_role_name = "centaurikos-github-deploy"
+  deploy_role_name = "centaurikos-github-deploy${var.name_suffix}"
   region           = var.region
   arn_prefix       = "arn:${data.aws_partition.current.partition}"
 }
@@ -353,18 +353,18 @@ data "aws_iam_policy_document" "lambda_boundary" {
   statement {
     sid       = "MediaObjects"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-    resources = ["${local.arn_prefix}:s3:::centaurikos-media-${local.account_id}/uploads/*"]
+    resources = ["${local.arn_prefix}:s3:::centaurikos-media-${local.account_id}${var.name_suffix}/uploads/*"]
   }
 
   statement {
     sid       = "MediaList"
     actions   = ["s3:ListBucket"]
-    resources = ["${local.arn_prefix}:s3:::centaurikos-media-${local.account_id}"]
+    resources = ["${local.arn_prefix}:s3:::centaurikos-media-${local.account_id}${var.name_suffix}"]
   }
 }
 
 resource "aws_iam_policy" "lambda_boundary" {
-  name        = "centaurikos-lambda-boundary"
+  name        = "centaurikos-lambda-boundary${var.name_suffix}"
   description = "Permissions boundary for CentauriKos Lambda roles: logs, media uploads, VPC networking only."
   policy      = data.aws_iam_policy_document.lambda_boundary.json
 }
