@@ -2,6 +2,10 @@ locals {
   deploy_role_name = "centaurikos-github-deploy${var.name_suffix}"
   region           = var.region
   arn_prefix       = "arn:${data.aws_partition.current.partition}"
+
+  # Exact names for this stack only: a prefix wildcard would also reach another suffix's stack.
+  app_bucket_arns  = [for kind in ["frontend", "media"] : "${local.arn_prefix}:s3:::centaurikos-${kind}-${local.account_id}${var.name_suffix}"]
+  lambda_role_arns = [for key in ["api", "init"] : "${local.arn_prefix}:iam::${local.account_id}:role/centaurikos-lambda-${key}${var.name_suffix}"]
 }
 
 # Only jobs of this exact repository, in the protected environment, on main can assume the role.
@@ -38,7 +42,7 @@ resource "aws_iam_role" "deploy" {
   max_session_duration = 7200
 }
 
-# Scoped by name prefix (centaurikos-*) where the service supports it, otherwise by region.
+# Scoped by exact name (app buckets, Lambda roles) or name prefix (centaurikos-*) where the service supports it, otherwise by region.
 # CloudFront and the VPC/RDS create calls cannot be scoped by name before the resource exists.
 data "aws_iam_policy_document" "deploy" {
   statement {
@@ -66,12 +70,9 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid     = "ApplicationBuckets"
-    actions = ["s3:*"]
-    resources = [
-      "${local.arn_prefix}:s3:::centaurikos-frontend-*",
-      "${local.arn_prefix}:s3:::centaurikos-media-*",
-    ]
+    sid       = "ApplicationBuckets"
+    actions   = ["s3:*"]
+    resources = concat(local.app_bucket_arns, [for arn in local.app_bucket_arns : "${arn}/*"])
   }
 
   statement {
@@ -125,13 +126,13 @@ data "aws_iam_policy_document" "deploy" {
       "iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
       "iam:ListInstanceProfilesForRole", "iam:ListRoleTags", "iam:TagRole", "iam:UntagRole", "iam:UpdateRole", "iam:DeleteRole",
     ]
-    resources = ["${local.arn_prefix}:iam::${local.account_id}:role/centaurikos-lambda-*"]
+    resources = local.lambda_role_arns
   }
 
   statement {
     sid       = "ApplicationRolesWithBoundary"
     actions   = ["iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DetachRolePolicy"]
-    resources = ["${local.arn_prefix}:iam::${local.account_id}:role/centaurikos-lambda-*"]
+    resources = local.lambda_role_arns
 
     condition {
       test     = "StringEquals"
@@ -143,7 +144,7 @@ data "aws_iam_policy_document" "deploy" {
   statement {
     sid       = "ApplicationRolesAttachVpcPolicyOnly"
     actions   = ["iam:AttachRolePolicy"]
-    resources = ["${local.arn_prefix}:iam::${local.account_id}:role/centaurikos-lambda-*"]
+    resources = local.lambda_role_arns
 
     condition {
       test     = "StringEquals"
@@ -161,7 +162,7 @@ data "aws_iam_policy_document" "deploy" {
   statement {
     sid       = "PassApplicationRolesToLambda"
     actions   = ["iam:PassRole"]
-    resources = ["${local.arn_prefix}:iam::${local.account_id}:role/centaurikos-lambda-*"]
+    resources = local.lambda_role_arns
 
     condition {
       test     = "StringEquals"
