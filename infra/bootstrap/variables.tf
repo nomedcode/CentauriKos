@@ -4,6 +4,17 @@ variable "region" {
   default     = "ap-southeast-3"
 }
 
+variable "name_suffix" {
+  description = "Appended to account-wide names so a second region's stack can coexist. Empty = original stack."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^(-[a-z0-9]{1,8})?$", var.name_suffix))
+    error_message = "Empty, or a short suffix such as -jkt."
+  }
+}
+
 variable "github_repository" {
   description = "Immutable owner@owner-id/repo@repo-id in the GitHub OIDC subject."
   type        = string

@@ -16,6 +16,8 @@ export interface SeedOptions {
   demoPassword: string
   /** Optional private demo catalog (kos.json, photos/, avatars/); the committed fixture is used without it. */
   demoDir: string
+  /** Rejects a shorter demoPassword when the demo accounts are created; existing accounts are never checked. */
+  minDemoPasswordLength?: number
 }
 
 const DEMO_OWNER_EMAIL = 'pemilik@kost.local'
@@ -40,11 +42,17 @@ async function needsDemoData(): Promise<boolean> {
 }
 
 export async function seedDatabase(options: SeedOptions): Promise<void> {
+  // Decided before any write, so a rejected demo password leaves the database untouched.
+  const createDemoData = options.demo && (await needsDemoData())
+  const minLength = options.minDemoPasswordLength ?? 0
+  if (createDemoData && options.demoPassword.length < minLength) {
+    throw new Error(`demoPassword must be at least ${minLength} characters (generated per deployment, never a default)`)
+  }
   await ensureAdmin(options.adminEmail, options.adminPassword)
   if (!options.demo) {
     return
   }
-  if (await needsDemoData()) {
+  if (createDemoData) {
     // All or nothing, so a failed run can simply be retried.
     await transaction(() => seedDemoData(options.demoDir, options.demoPassword))
   }

@@ -87,7 +87,7 @@ check_gone() {
 check_gone "Aurora cluster" "$(aws rds describe-db-clusters --query "DBClusters[?DBClusterIdentifier=='$CLUSTER_ID'].DBClusterIdentifier" --output text)"
 check_gone "Lambda functions" "$(aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'centaurikos-')].FunctionName" --output text)"
 check_gone "VPC" "$(aws ec2 describe-vpcs --filters Name=tag:Project,Values=CentauriKos --query 'Vpcs[].VpcId' --output text)"
-check_gone "CloudFront distribution" "$(aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='CentauriKos'].Id" --output text)"
+check_gone "CloudFront distribution" "$(aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='CentauriKos$NAME_SUFFIX'].Id" --output text)"
 check_gone "media bucket" "$(aws s3api head-bucket --bucket "$MEDIA_BUCKET" 2>/dev/null && echo "$MEDIA_BUCKET")"
 
 log "Retained on purpose (billable while they exist):"

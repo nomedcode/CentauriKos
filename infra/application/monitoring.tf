@@ -6,7 +6,7 @@ locals {
 }
 
 resource "aws_cloudwatch_dashboard" "main" {
-  dashboard_name = local.name
+  dashboard_name = "${local.name}${var.name_suffix}"
 
   dashboard_body = jsonencode({
     widgets = [

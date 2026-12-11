@@ -1,12 +1,12 @@
 # Two private buckets. Both are ephemeral: force_destroy lets "terraform destroy" empty them
 # (scripts/deployment/destroy.sh copies media to the backup bucket first in "backup" mode).
 resource "aws_s3_bucket" "frontend" {
-  bucket        = "${local.name}-frontend-${local.account_id}"
+  bucket        = "${local.name}-frontend-${local.account_id}${var.name_suffix}"
   force_destroy = true
 }
 
 resource "aws_s3_bucket" "media" {
-  bucket        = "${local.name}-media-${local.account_id}"
+  bucket        = "${local.name}-media-${local.account_id}${var.name_suffix}"
   force_destroy = true
 }
 
@@ -54,7 +54,7 @@ resource "aws_s3_bucket_cors_configuration" "media" {
   cors_rule {
     allowed_origins = concat(
       ["https://${aws_cloudfront_distribution.main.domain_name}"],
-      [for domain in aws_cloudfront_distribution.main.aliases : "https://${domain}"],
+      [for domain in(local.custom_domain_enabled ? [var.custom_domain] : []) : "https://${domain}"],
     )
     allowed_methods = ["POST"]
     allowed_headers = ["*"]

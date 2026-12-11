@@ -89,7 +89,7 @@ read_secret DB_APP_PASSWORD db-app-password
 read_secret DB_MASTER_PASSWORD db-master-password
 read_secret ADMIN_PASSWORD admin-password
 read_secret DEMO_PASSWORD demo-password
-ADMIN_EMAIL=$(aws ssm get-parameter --name /centaurikos/demo/admin-email --query Parameter.Value --output text)
+ADMIN_EMAIL=$(MSYS_NO_PATHCONV=1 aws ssm get-parameter --name /centaurikos/demo/admin-email --query Parameter.Value --output text)
 
 # 6. Restore media before the database init runs, so restored rows point at existing files
 if [[ "$MODE" == restore && -n "$MEDIA_BACKUP" ]]; then
@@ -100,7 +100,7 @@ fi
 # 7. Code + environment for both functions, then publish immutable versions
 ENV_FILE="$SECRET_DIR/environment.json"
 # Secrets reach node through its environment, never its argument list (visible in the process table).
-ENV_FILE="$ENV_FILE" APP_URL="$APP_URL" JWT_SECRET="$JWT_SECRET" DB_ENDPOINT="$DB_ENDPOINT" DB_NAME="$DB_NAME" \
+ENV_FILE="$(win_path "$ENV_FILE")" APP_URL="$APP_URL" JWT_SECRET="$JWT_SECRET" DB_ENDPOINT="$DB_ENDPOINT" DB_NAME="$DB_NAME" \
   DB_APP_PASSWORD="$DB_APP_PASSWORD" MEDIA_BUCKET="$MEDIA_BUCKET" node -e '
   const e = process.env
   const Variables = {
@@ -115,9 +115,9 @@ ENV_FILE="$ENV_FILE" APP_URL="$APP_URL" JWT_SECRET="$JWT_SECRET" DB_ENDPOINT="$D
 # Prints the new version number. Runs inside $(...), where `set -e` does not apply: every step checks itself.
 publish() {
   local function_name=$1 version
-  aws lambda update-function-code --function-name "$function_name" --zip-file "fileb://$REPO_ROOT/backend/lambda.zip" >/dev/null || return 1
+  aws lambda update-function-code --function-name "$function_name" --zip-file "fileb://$(win_path "$REPO_ROOT/backend/lambda.zip")" >/dev/null || return 1
   aws lambda wait function-updated-v2 --function-name "$function_name" || return 1
-  aws lambda update-function-configuration --function-name "$function_name" --environment "file://$ENV_FILE" >/dev/null || return 1
+  aws lambda update-function-configuration --function-name "$function_name" --environment "file://$(win_path "$ENV_FILE")" >/dev/null || return 1
   aws lambda wait function-updated-v2 --function-name "$function_name" || return 1
   version=$(aws lambda publish-version --function-name "$function_name" \
     --description "$(git -C "$REPO_ROOT" rev-parse --short HEAD)" --query Version --output text) || return 1
@@ -133,7 +133,7 @@ API_VERSION=$(publish "$API_FUNCTION") || fail "Publishing $API_FUNCTION failed"
 log "Initializing database ($MODE)"
 PAYLOAD_FILE="$SECRET_DIR/init-payload.json"
 RESULT_FILE="$SECRET_DIR/init-result.json"
-PAYLOAD_FILE="$PAYLOAD_FILE" MODE="$MODE" DB_MASTER_USER="$DB_MASTER_USER" DB_MASTER_PASSWORD="$DB_MASTER_PASSWORD" \
+PAYLOAD_FILE="$(win_path "$PAYLOAD_FILE")" MODE="$MODE" DB_MASTER_USER="$DB_MASTER_USER" DB_MASTER_PASSWORD="$DB_MASTER_PASSWORD" \
   ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" DEMO_PASSWORD="$DEMO_PASSWORD" node -e '
   const e = process.env
   const payload = {
@@ -144,7 +144,7 @@ PAYLOAD_FILE="$PAYLOAD_FILE" MODE="$MODE" DB_MASTER_USER="$DB_MASTER_USER" DB_MA
 '
 
 FUNCTION_ERROR=$(aws lambda invoke --function-name "$INIT_FUNCTION" --qualifier "$INIT_VERSION" \
-  --cli-read-timeout 0 --payload "fileb://$PAYLOAD_FILE" --query FunctionError --output text "$RESULT_FILE")
+  --cli-read-timeout 0 --payload "fileb://$(win_path "$PAYLOAD_FILE")" --query FunctionError --output text "$RESULT_FILE")
 if [[ "$FUNCTION_ERROR" != "None" ]]; then
   printf 'Database initialization failed:\n'
   node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log(r.errorMessage ?? r)' "$RESULT_FILE"
@@ -163,7 +163,7 @@ log "Deploying frontend"
 DIST="$REPO_ROOT/frontend/dist"
 aws s3 sync "$DIST/assets" "s3://$FRONTEND_BUCKET/assets" --cache-control "public,max-age=31536000,immutable" --only-show-errors
 aws s3 sync "$DIST" "s3://$FRONTEND_BUCKET" --exclude "assets/*" --cache-control "no-cache" --only-show-errors
-aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/index.html" >/dev/null
+MSYS_NO_PATHCONV=1 aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/index.html" >/dev/null
 
 # 11. Smoke test through CloudFront
 log "Smoke test"

@@ -52,11 +52,14 @@ function validate(event: InitEvent): void {
       throw new Error(`${field} is required`)
     }
   }
-  for (const field of ['adminPassword', 'demoPassword'] as const) {
-    if (!event[field] || event[field].length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`${field} must be at least ${MIN_PASSWORD_LENGTH} characters (generated per deployment, never a default)`)
-    }
+  if (!event.adminPassword || event.adminPassword.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`adminPassword must be at least ${MIN_PASSWORD_LENGTH} characters (generated per deployment, never a default)`)
   }
+  if (typeof event.demoPassword !== 'string') {
+    throw new Error('demoPassword is required')
+  }
+  // Its length is checked by seedDatabase, and only when it creates the demo accounts:
+  // restores and updates keep the existing accounts, so an older short password must not block them.
   if (env.DB_USER === event.masterUser) {
     throw new Error('DB_USER must be the application user, not the master user')
   }
@@ -137,6 +140,7 @@ export async function handler(event: InitEvent): Promise<InitResult> {
         adminPassword: event.adminPassword,
         demo: env.DEMO_MODE,
         demoPassword: event.demoPassword,
+        minDemoPasswordLength: MIN_PASSWORD_LENGTH,
         demoDir: resolve(DATABASE_DIR, 'demo'),
       })
     }

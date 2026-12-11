@@ -19,7 +19,7 @@ locals {
 resource "aws_iam_role" "lambda" {
   for_each = local.lambda_roles
 
-  name                 = "${local.name}-lambda-${each.key}"
+  name                 = "${local.name}-lambda-${each.key}${var.name_suffix}"
   assume_role_policy   = data.aws_iam_policy_document.lambda_trust.json
   permissions_boundary = data.terraform_remote_state.bootstrap.outputs.lambda_permissions_boundary_arn
 }

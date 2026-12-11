@@ -17,14 +17,14 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 }
 
 resource "aws_cloudfront_origin_access_control" "s3" {
-  name                              = "${local.name}-s3"
+  name                              = "${local.name}-s3${var.name_suffix}"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"
 }
 
 resource "aws_cloudfront_function" "spa_router" {
-  name    = "${local.name}-spa-router"
+  name    = "${local.name}-spa-router${var.name_suffix}"
   runtime = "cloudfront-js-2.0"
   comment = "Serve index.html for client-side routes"
   publish = true
@@ -38,7 +38,7 @@ locals {
 
 resource "aws_cloudfront_distribution" "main" {
   enabled             = true
-  comment             = "CentauriKos"
+  comment             = "CentauriKos${var.name_suffix}"
   default_root_object = "index.html"
   price_class         = "PriceClass_200" # includes Indonesia
   http_version        = "http2and3"

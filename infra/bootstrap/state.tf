@@ -1,7 +1,7 @@
 locals {
   account_id         = data.aws_caller_identity.current.account_id
-  state_bucket_name  = "centaurikos-tfstate-${local.account_id}"
-  backup_bucket_name = "centaurikos-backups-${local.account_id}"
+  state_bucket_name  = "centaurikos-tfstate-${local.account_id}${var.name_suffix}"
+  backup_bucket_name = "centaurikos-backups-${local.account_id}${var.name_suffix}"
 }
 
 # Terraform state for both roots (bootstrap/ and application/ keys). Locking: S3 native lockfile.
