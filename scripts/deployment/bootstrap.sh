@@ -29,8 +29,9 @@ if [[ -f "$STATE" ]]; then
     [[ "$(<"$MARKER")" == "$STACK" ]] ||
       fail "$STATE belongs to another stack ($(<"$MARKER"), now $STACK). Finish that run with its NAME_SUFFIX and AWS_REGION first."
   else
-    grep -q "\"bucket\": *\"$BUCKET\"" "$STATE" && grep -q "\"region\": *\"$AWS_REGION\"" "$STATE" ||
+    if ! { grep -q "\"bucket\": *\"$BUCKET\"" "$STATE" && grep -q "\"region\": *\"$AWS_REGION\"" "$STATE"; }; then
       fail "$STATE cannot be matched to this stack ($STACK). Rerun with its NAME_SUFFIX and AWS_REGION, or move it aside yourself."
+    fi
   fi
 fi
 
