@@ -29,6 +29,15 @@ require_tools() {
 
 account_id() { aws sts get-caller-identity --query Account --output text; }
 
+# Local path for native Windows tools (aws.exe, node.exe) under Git Bash; unchanged where cygpath is absent (Linux, CI).
+win_path() {
+  if command -v cygpath >/dev/null; then
+    cygpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
 state_bucket() { printf 'centaurikos-tfstate-%s%s' "$(account_id)" "$NAME_SUFFIX"; }
 
 # Fails unless the credentials belong to EXPECTED_ACCOUNT_ID (when set).
@@ -44,7 +53,8 @@ verify_account() {
 # Reads an SSM parameter into the variable named $1 without printing it; masks it in GitHub Actions logs.
 read_secret() {
   local value
-  value=$(aws ssm get-parameter --name "/centaurikos/demo/$2" --with-decryption --query Parameter.Value --output text)
+  # MSYS_NO_PATHCONV: Git Bash would otherwise rewrite the leading slash into a Windows path.
+  value=$(MSYS_NO_PATHCONV=1 aws ssm get-parameter --name "/centaurikos/demo/$2" --with-decryption --query Parameter.Value --output text)
   [[ -n "$value" ]] || fail "SSM parameter /centaurikos/demo/$2 is empty"
   if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
     echo "::add-mask::$value"
