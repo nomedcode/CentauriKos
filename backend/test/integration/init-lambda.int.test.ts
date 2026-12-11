@@ -99,6 +99,38 @@ describe('init Lambda', () => {
     expect(after.password_hash).toBe(before.password_hash)
   }, 120_000)
 
+  it('updates an existing database with a short demo password (no demo account is created)', async () => {
+    const database = databases.at(-1)!
+    const handler = await loadHandler(database)
+    databases.pop() // already tracked
+    const demoHash = `SELECT password_hash FROM ${database}.users WHERE email = 'pemilik@kost.local'`
+    const [[before]] = await admin.query<RowDataPacket[]>(demoHash)
+
+    const result = await handler({ ...event, demoPassword: 'short' })
+
+    expect(result).toMatchObject({ baseline: 'existing', seeded: true })
+    expect(await count(database, "SELECT COUNT(*) FROM {db}.users WHERE email = 'pemilik@kost.local'")).toBe(1)
+    const [[after]] = await admin.query<RowDataPacket[]>(demoHash)
+    expect(after.password_hash).toBe(before.password_hash)
+  }, 120_000)
+
+  it('restores with a short demo password', async () => {
+    const database = `kost_restoreshorttest_${Date.now()}`
+    const handler = await loadHandler(database)
+
+    const result = await handler({ ...event, mode: 'restore', demoPassword: 'short' })
+
+    expect(result).toMatchObject({ seeded: false })
+  }, 180_000)
+
+  it('refuses to create demo accounts with a short demo password', async () => {
+    const database = `kost_demoshorttest_${Date.now()}`
+    const handler = await loadHandler(database)
+
+    await expect(handler({ ...event, demoPassword: 'password123' })).rejects.toThrow(/demoPassword must be at least 16 characters/)
+    expect(await count(database, 'SELECT COUNT(*) FROM {db}.users')).toBe(0)
+  }, 180_000)
+
   it('does not seed demo data in restore mode', async () => {
     const database = `kost_restoretest_${Date.now()}`
     const handler = await loadHandler(database)
@@ -109,10 +141,16 @@ describe('init Lambda', () => {
     expect(await count(database, 'SELECT COUNT(*) FROM {db}.kos')).toBe(0)
   }, 180_000)
 
-  it('rejects default or short passwords before touching the database', async () => {
+  it('rejects a default or short admin password before touching the database', async () => {
     const handler = await loadHandler(`kost_rejecttest_${Date.now()}`)
 
     await expect(handler({ ...event, adminPassword: 'admin12345' })).rejects.toThrow(/adminPassword/)
-    await expect(handler({ ...event, demoPassword: 'password123' })).rejects.toThrow(/demoPassword/)
+  })
+
+  it('rejects a missing demo password before touching the database', async () => {
+    const handler = await loadHandler(`kost_nodemotest_${Date.now()}`)
+    const { demoPassword: _omitted, ...withoutDemoPassword } = event
+
+    await expect(handler(withoutDemoPassword as typeof event)).rejects.toThrow('demoPassword is required')
   })
 })
