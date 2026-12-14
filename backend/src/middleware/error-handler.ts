@@ -12,6 +12,14 @@ export function handleError(error: Error, c: Context) {
   }
 
   console.error(error)
+  // A paused Aurora writer can take longer to resume than the MySQL connection timeout.
+  if ('code' in error && error.code === 'ETIMEDOUT' && 'syscall' in error && error.syscall === 'connect') {
+    c.header('Cache-Control', 'no-store')
+    return c.json({
+      code: 'DATABASE_UNAVAILABLE',
+      error: 'Basis data belum siap. Coba lagi sebentar.',
+    }, 503)
+  }
   return c.json({ error: 'Terjadi kesalahan pada server' }, 500)
 }
 

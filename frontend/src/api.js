@@ -2,25 +2,54 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 const TOKEN_KEY = 'token'
+const CATALOG_READS = new Set(['properties/search', 'properties/detail', 'properties/cities', 'facilities'])
+// The Jakarta writer took 74 seconds to resume. Back off while allowing time for that resume.
+const CATALOG_RETRY_DELAYS = [4000, 8000, 16000, 32000, 32000]
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (token) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY))
 
-export async function api(path, { method = 'GET', body, params } = {}) {
+function waitForRetry(delay, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, delay)
+    function onAbort() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+export async function api(path, { method = 'GET', body, params, signal } = {}) {
   let url = '/api/' + path
   if (params) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))
     if (qs.toString()) url += '?' + qs
   }
-  const headers = {}
-  const token = getToken()
-  if (token) headers.Authorization = 'Bearer ' + token
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-  const data = await res.json().catch(() => null)
-  if (res.status === 401 && token) setToken(null)
-  if (!res.ok) throw new Error(data?.error || 'Terjadi kesalahan, coba lagi')
-  return data
+  const requestBody = body === undefined ? undefined : JSON.stringify(body)
+  const canRetry = signal && method === 'GET' && CATALOG_READS.has(path)
+  for (let attempt = 0; ; attempt += 1) {
+    signal?.throwIfAborted()
+    const headers = {}
+    const token = getToken()
+    if (token) headers.Authorization = 'Bearer ' + token
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const res = await fetch(url, { method, headers, body: requestBody, signal })
+    const data = await res.json().catch(() => null)
+    signal?.throwIfAborted()
+    if (canRetry && token !== getToken()) throw new Error('Sesi berubah. Coba lagi.')
+    if (res.ok) return data
+    if (res.status === 401 && token && token === getToken()) setToken(null)
+    const delay = CATALOG_RETRY_DELAYS[attempt]
+    if (!canRetry || !delay || res.status !== 503 || data?.code !== 'DATABASE_UNAVAILABLE') {
+      throw new Error(data?.error || 'Terjadi kesalahan, coba lagi')
+    }
+    await waitForRetry(delay, signal)
+  }
 }
 
 export const post = (path, body = {}) => api(path, { method: 'POST', body })
@@ -44,17 +73,29 @@ export function useApi(path, params) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const requestRef = useRef(null)
   const key = JSON.stringify(params || {})
 
   const reload = useCallback(() => {
+    requestRef.current?.abort()
+    const controller = new AbortController()
+    requestRef.current = controller
+    const { signal } = controller
     setLoading(true)
-    return api(path, { params: JSON.parse(key) })
-      .then((d) => { setData(d); setError('') })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
+    return api(path, { params: JSON.parse(key), signal })
+      .then((d) => {
+        if (signal.aborted) return
+        setData(d)
+        setError('')
+      })
+      .catch((e) => { if (!signal.aborted) setError(e.message) })
+      .finally(() => { if (!signal.aborted) setLoading(false) })
   }, [path, key])
 
-  useEffect(() => { reload() }, [reload])
+  useEffect(() => {
+    reload()
+    return () => requestRef.current?.abort()
+  }, [reload])
   return { data, setData, loading, error, reload }
 }
 
@@ -109,18 +150,19 @@ export function useInfiniteApi(path, params = {}, limit = 12) {
   const hasMore = fresh && current.page < result.pages
 
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
     const { page, version } = current
     setLoading(true)
     setError('')
-    api(path, { params: { ...params, page, limit } })
+    api(path, { params: { ...params, page, limit }, signal })
       .then((d) => {
-        if (cancelled) return
+        if (signal.aborted) return
         setResult((prev) => ({ key, version, items: page === 1 ? d.items : [...prev.items, ...d.items], total: d.total, pages: d.pages }))
       })
-      .catch((e) => !cancelled && setError(e.message))
-      .finally(() => !cancelled && setLoading(false))
-    return () => { cancelled = true }
+      .catch((e) => { if (!signal.aborted) setError(e.message) })
+      .finally(() => { if (!signal.aborted) setLoading(false) })
+    return () => controller.abort()
   }, [key, current.page, current.version])
 
   useEffect(() => {
